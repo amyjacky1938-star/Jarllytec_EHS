@@ -3420,7 +3420,8 @@ function loadOneDriveImage(imgElementId, fileName) {
     var closed = false, ready = null, busy = false;
     function close() { if (closed) return; closed = true; ov.remove(); window.removeEventListener("popstate", close); document.removeEventListener("keydown", onKey); }
     function onKey(e) { if (e.key === "Escape") goBack(); }
-    function goBack() { if (history.state && history.state.rpt) history.back(); else close(); }
+    /* 先直接關掉畫面，再清掉多出來的瀏覽紀錄（不靠瀏覽器的上一頁事件，每種瀏覽器都按得動） */
+    function goBack() { var had = !!(history.state && history.state.rpt); close(); if (had) { try { history.back(); } catch (e) {} } }
     try { history.pushState({ rpt: 1 }, ""); } catch (e) {}
     window.addEventListener("popstate", close);
     document.addEventListener("keydown", onKey);
