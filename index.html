@@ -3356,6 +3356,7 @@ function loadOneDriveImage(imgElementId, fileName) {
     var scopeNote = [t && t !== "all" ? (src.types[t] || t) : "", fl && fl !== "all" ? (fl === "none" ? "未註記樓層" : fl) : ""].filter(Boolean).join("、");
     var now = new Date(), p2 = function (n) { return String(n).padStart(2, "0"); };
     var printed = now.getFullYear() + "/" + p2(now.getMonth() + 1) + "/" + p2(now.getDate()) + " " + p2(now.getHours()) + ":" + p2(now.getMinutes());
+    var model = [];
     var pages = Object.keys(groups).sort().map(function (f, pi) {
       var g = groups[f].slice().sort(function (a, b) { return floorRank(a.fl) - floorRank(b.fl) || a.id.localeCompare(b.id); });
       var c = { ok: 0, no: 0, ab: 0 }; g.forEach(function (r) { c[r.st]++; });
@@ -3370,6 +3371,14 @@ function loadOneDriveImage(imgElementId, fileName) {
         if (e.f !== f) return false;
         var d = toDate(e.when) || toDate(e.recv);
         return e.fs !== "done" || (d && d.getFullYear() === y && d.getMonth() === mo) || ((toDate(e.done) || {}).getMonth && toDate(e.done).getFullYear() === y && toDate(e.done).getMonth() === mo);
+      });
+      model.push({
+        name: FACT[f] || f, sum: [g.length, c.ok + c.ab, c.no, c.ab, pct + "%"], head: head,
+        rows: g.map(function (r, i) {
+          var cells = [i + 1, r.id, src.types[r.t] || r.t, r.fl || "", r.loc || "", r.st === "ok" ? "正常" : r.st === "ab" ? "異常" : "未點檢", r.who || "", r.when || "", r.ab || ""];
+          if (isFire) cells.push(r.exp || ""); return { st: r.st, cells: cells };
+        }),
+        fx: isFire && src.fix ? fxs.map(function (e) { return { cells: [e.key, e.id, e.item + (e.note ? "｜" + e.note : ""), (e.when || "").replace(/\s.*$/, ""), e.recv, e.desc, e.done, e.fixer, FXN[e.fs]] }; }) : null
       });
       var fxHtml = isFire && src.fix ? "<h3>異常及改善追蹤</h3>" + (fxs.length ? "<table><thead><tr><th>序號</th><th>設備編號</th><th>異常項目</th><th>發現日期</th><th>接收日期</th><th>改善方式</th><th>完成日期</th><th>改善人員</th><th>狀態</th></tr></thead><tbody>" +
         fxs.map(function (e) { return "<tr><td>" + hx(e.key) + "</td><td>" + hx(e.id) + "</td><td>" + hx(e.item + (e.note ? "｜" + e.note : "")) + "</td><td>" + hx((e.when || "").replace(/\s.*$/, "")) + "</td><td>" + hx(e.recv) + "</td><td>" + hx(e.desc) + "</td><td>" + hx(e.done) + "</td><td>" + hx(e.fixer) + "</td><td>" + hx(FXN[e.fs]) + "</td></tr>"; }).join("") +
@@ -3393,11 +3402,11 @@ function loadOneDriveImage(imgElementId, fileName) {
     var title = src.name + "點檢報表_" + ym.replace("-", "") + (Object.keys(groups).length === 1 ? "_" + (FACT[Object.keys(groups)[0]] || Object.keys(groups)[0]).replace(/\s/g, "") : "_各廠");
     var html = "<!doctype html><html lang='zh-Hant'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>" + hx(title) + "</title><style>" + css + "</style></head><body>" +
       "<div id='rptBody'>" + pages + "</div>" +
-      "<script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'><\/script></body></html>";
-    showReport(html, title);
+      "</body></html>";
+    showReport(html, title, { title: src.name + "設備點檢紀錄表", co: comp + "　" + org, ym: ymLabel(ym), scope: scopeNote, printed: printed, isFire: isFire && !!src.fix, factories: model });
   }
   /* 報表畫面：開在同一頁，返回鍵、手機的「上一頁」都能回來 */
-  function showReport(html, title) {
+  function showReport(html, title, info) {
     var back = el("button", { type: "button", class: "rpt-back", text: "← 返回" });
     var pdf = el("button", { type: "button", class: "rpt-btn", text: "下載 PDF" });
     var prt = el("button", { type: "button", class: "rpt-btn ghost", text: "列印" });
@@ -3420,32 +3429,120 @@ function loadOneDriveImage(imgElementId, fileName) {
     prt.addEventListener("click", function () { try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch (e) { alert("這台裝置不能直接列印，請改按「下載 PDF」。"); } });
     pdf.addEventListener("click", function () {
       if (busy) return;
-      if (ready) { saveBlob(ready, title + ".pdf"); return; }
-      busy = true; pdf.disabled = true; pdf.textContent = "產生中…";
-      var tries = 0;
-      (function waitLib() {
-        var w = frame.contentWindow;
-        if (!(w && w.html2pdf)) {
-          if (++tries > 75) { busy = false; pdf.disabled = false; pdf.textContent = "下載 PDF"; alert("PDF 工具載入失敗，請確認網路後再試一次。"); return; }
-          return setTimeout(waitLib, 200);
-        }
-        w.html2pdf().set({
-          margin: [8, 6, 8, 6], filename: title + ".pdf",
-          image: { type: "jpeg", quality: 0.95 },
-          html2canvas: { scale: 2, backgroundColor: "#ffffff" },
-          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-          pagebreak: { mode: ["css"], before: ".pb", avoid: ["tr", ".sum", ".sign", "header"] }
-        }).from(w.document.getElementById("rptBody")).outputPdf("blob").then(function (b) {
-          ready = new Blob([b], { type: "application/pdf" });
-          busy = false; pdf.disabled = false; pdf.textContent = "儲存 PDF";
-          return saveBlob(ready, title + ".pdf");
-        }).catch(function (e) {
-          busy = false; pdf.disabled = false; pdf.textContent = "下載 PDF";
-          alert("PDF 產生失敗（" + ((e && e.message) || e) + "），請再試一次。");
-        });
-      })();
+      busy = true;
+      try { if (!ready) ready = makeReportPdf(info); }
+      catch (e) { busy = false; alert("PDF 產生失敗（" + ((e && e.message) || e) + "）。請截圖這段訊息給我。"); return; }
+      busy = false;
+      saveBlob(ready, title + ".pdf");
     });
   }
+
+  /* ---------- PDF：一頁一頁畫成 A4 圖片再組成 PDF（不靠外部工具，手機也不會超過圖片上限） ---------- */
+  var PDF_FONT = '"標楷體","DFKai-SB","BiauKai","TW-Kai","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif';
+  function makeReportPdf(info) {
+    var W = 1240, H = 1754, M = 64, TW = W - 2 * M;      /* A4，約 150 dpi */
+    var cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    var ctx = cv.getContext("2d"); if (!ctx) throw new Error("這台裝置不支援繪圖");
+    var jpgs = [], y = 0, pageNo = 0, started = false;
+    function font(sz, bold) { ctx.font = (bold ? "bold " : "") + sz + "px " + PDF_FONT; }
+    function room(h) { return y + h <= H - M; }
+    function finish() {
+      if (!started) return;
+      font(18); ctx.fillStyle = "#55625b"; ctx.textAlign = "center"; ctx.fillText("第 " + pageNo + " 頁", W / 2, H - M + 22); ctx.textAlign = "left";
+      jpgs.push(cv.toDataURL("image/jpeg", 0.85));
+    }
+    function newPage() { finish(); started = true; pageNo++; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); ctx.textBaseline = "top"; y = M; }
+    function wrap(t, maxW) {
+      var lines = [], cur = "";
+      Array.from(String(t == null ? "" : t)).forEach(function (ch) {
+        if (ch === "\n") { lines.push(cur); cur = ""; return; }
+        if (cur && ctx.measureText(cur + ch).width > maxW) { lines.push(cur); cur = ch; } else cur += ch;
+      });
+      lines.push(cur); return lines;
+    }
+    function sec(t) {
+      if (!room(170)) newPage();   /* 標題下面至少放得下表頭和一列 */
+      y += 10; ctx.fillStyle = "#1f3a5a"; ctx.fillRect(M, y, 6, 30);
+      font(24, true); ctx.fillStyle = "#17211c"; ctx.fillText(t, M + 16, y + 3); y += 44;
+    }
+    function table(head, weights, rows, styleOf) {
+      var tot = weights.reduce(function (a, b) { return a + b; }, 0), cw = weights.map(function (w) { return TW * w / tot; }), pad = 8, lh = 24, fs = 17;
+      function rowH(cells, bold) { font(fs, bold); var n = 1; cells.forEach(function (c, k) { n = Math.max(n, wrap(c, cw[k] - 2 * pad).length); }); return n * lh + 2 * pad; }
+      function draw(cells, bg, colors, bold) {
+        var h = rowH(cells, bold), x = M;
+        ctx.fillStyle = bg; ctx.fillRect(M, y, TW, h);
+        ctx.strokeStyle = "#9aa8a0"; ctx.lineWidth = 1.5;
+        cells.forEach(function (c, k) {
+          ctx.strokeRect(x, y, cw[k], h);
+          var col = colors && colors[k]; font(fs, bold || !!col); ctx.fillStyle = col || "#17211c";
+          wrap(c, cw[k] - 2 * pad).forEach(function (l, n) { ctx.fillText(l, x + pad, y + pad + n * lh + 2); });
+          x += cw[k];
+        });
+        y += h;
+      }
+      if (!room(rowH(head, true) + (rows[0] ? rowH(rows[0].cells) : 0))) newPage();
+      draw(head, "#eef2f0", null, true);
+      rows.forEach(function (r) {
+        if (!room(rowH(r.cells))) { newPage(); draw(head, "#eef2f0", null, true); }
+        var st = styleOf ? styleOf(r) : {}; draw(r.cells, st.bg || "#fff", st.colors, false);
+      });
+    }
+    var detW10 = [3.5, 14, 11, 5, 13, 6.5, 8, 16, 12, 11], fxHead = ["序號", "設備編號", "異常項目", "發現日期", "接收日期", "改善方式", "完成日期", "改善人員", "狀態"], fxW = [5, 13, 15, 10.5, 10.5, 18, 10.5, 9, 8.5];
+    info.factories.forEach(function (f) {
+      newPage();
+      font(20); ctx.fillStyle = "#55625b"; ctx.fillText(info.co, M, y); y += 34;
+      font(40, true); ctx.fillStyle = "#17211c"; ctx.fillText(info.title, M, y); y += 58;
+      font(22); ctx.fillStyle = "#17211c";
+      wrap("廠區：" + f.name + "　　月份：" + info.ym + (info.scope ? "　　範圍：" + info.scope : "") + "　　列印：" + info.printed, TW).forEach(function (l) { ctx.fillText(l, M, y); y += 32; });
+      y += 6; ctx.fillStyle = "#1f3a5a"; ctx.fillRect(M, y, TW, 4); y += 22;
+      var labels = ["設備總數", "已點檢", "未點檢", "異常", "完成率"], cols = ["#17211c", "#17211c", "#b42318", "#9a5b00", "#17211c"], bw = TW / 5, bh = 96;
+      ctx.strokeStyle = "#9aa8a0"; ctx.lineWidth = 1.5;
+      labels.forEach(function (t, k) {
+        var x = M + k * bw; ctx.strokeRect(x, y, bw, bh);
+        font(19); ctx.fillStyle = "#55625b"; ctx.fillText(t, x + 14, y + 12);
+        font(36, true); ctx.fillStyle = cols[k]; ctx.fillText(String(f.sum[k]), x + 14, y + 44);
+      });
+      y += bh + 20;
+      sec("點檢明細");
+      table(f.head, f.head.length >= 10 ? detW10 : detW10.slice(0, 9), f.rows, function (r) {
+        var c = []; if (r.st === "ab") c[5] = "#9a5b00"; if (r.st === "no") c[5] = "#b42318";
+        return { bg: r.st === "ab" ? "#fdf6e9" : "#fff", colors: c };
+      });
+      if (info.isFire) {
+        sec("異常及改善追蹤");
+        if (f.fx && f.fx.length) table(fxHead, fxW, f.fx);
+        else { font(20); ctx.fillStyle = "#55625b"; ctx.fillText("本月此廠區無異常紀錄。", M, y); y += 36; }
+      }
+      y += 28; if (!room(124)) newPage();
+      var sw = (TW - 24) / 2; ctx.strokeStyle = "#9aa8a0"; ctx.lineWidth = 1.5;
+      ["單位主管", "職安衛人員"].forEach(function (t, k) { var x = M + k * (sw + 24); ctx.strokeRect(x, y, sw, 120); font(19); ctx.fillStyle = "#55625b"; ctx.fillText(t, x + 12, y + 10); });
+      y += 120;
+    });
+    finish();
+    cv.width = 1; cv.height = 1;   /* 釋放記憶體 */
+    return jpegsToPdf(jpgs, W, H);
+  }
+  function jpegsToPdf(urls, w, h) {
+    var enc = new TextEncoder(), parts = [], len = 0, off = [];
+    function push(x) { var b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; }
+    function bytes(u) { var t = atob(u.split(",")[1]), a = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a; }
+    var n = urls.length, size = 3 + 3 * n, kids = [];
+    for (var i = 0; i < n; i++) kids.push((3 + 3 * i) + " 0 R");
+    push("%PDF-1.4\n"); push(new Uint8Array([37, 226, 227, 207, 211, 10]));
+    off[1] = len; push("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+    off[2] = len; push("2 0 obj\n<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + n + " >>\nendobj\n");
+    urls.forEach(function (u, i) {
+      var pg = 3 + 3 * i, im = pg + 1, ct = pg + 2, jpg = bytes(u), cmd = "q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
+      off[pg] = len; push(pg + " 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 " + im + " 0 R >> >> /Contents " + ct + " 0 R >>\nendobj\n");
+      off[im] = len; push(im + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + w + " /Height " + h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpg.length + " >>\nstream\n"); push(jpg); push("\nendstream\nendobj\n");
+      off[ct] = len; push(ct + " 0 obj\n<< /Length " + cmd.length + " >>\nstream\n" + cmd + "\nendstream\nendobj\n");
+    });
+    var xr = len; push("xref\n0 " + size + "\n0000000000 65535 f \n");
+    for (var k = 1; k < size; k++) push(String(off[k]).padStart(10, "0") + " 00000 n \n");
+    push("trailer\n<< /Size " + size + " /Root 1 0 R >>\nstartxref\n" + xr + "\n%%EOF\n");
+    return new Blob(parts, { type: "application/pdf" });
+  }
+  window.__makeReportPdf = makeReportPdf;
   $("rmPdf").addEventListener("click", printReport);
   $("rhExport").addEventListener("click", function () {
     var rows = histFiltered(); if (!rows.length) return;
