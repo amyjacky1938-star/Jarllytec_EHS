@@ -246,6 +246,17 @@
 .fx-prev { max-width: 100%; max-height: 180px; border-radius: 10px; justify-self: start; }
 .fx-btns { display: flex; gap: 8px; justify-content: flex-end; }
 .fx-err { color: var(--fire); font-size: 14px; min-height: 1em; }
+/* ===== 報表預覽（同一頁開啟，手機也有返回鍵） ===== */
+.rpt-ov { position: fixed; inset: 0; z-index: 250; background: #e9eef2; display: flex; flex-direction: column; }
+.rpt-bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top, 0px)); background: #1f3a5a; color: #fff; }
+.rpt-bar .rpt-ttl { flex: 1; min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rpt-bar button { height: 42px; border: 0; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.rpt-bar button:disabled { opacity: .6; cursor: default; }
+.rpt-back { background: rgba(255,255,255,.18); color: #fff; }
+.rpt-btn { background: #fff; color: #1f3a5a; }
+.rpt-btn.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.5) !important; }
+.rpt-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+@media (max-width: 520px) { .rpt-bar .rpt-ttl { display: none; } .rpt-bar { justify-content: space-between; } }
 .fx-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #17211c; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; z-index: 200; max-width: calc(100% - 32px); box-shadow: 0 8px 20px rgba(0,0,0,.25); }
 </style>
 <style>
@@ -2748,6 +2759,19 @@ function loadOneDriveImage(imgElementId, fileName) {
     box.appendChild(el("div", { class: "tbox" }, [el("table", null, [el("thead", null, [el("tr", null, ["設備編號", "樓層", "位置", "最新檢測日期", "檢驗報告"].map(function (h) { return el("th", { text: h }); }))]), tb])]));
   }
   async function openReport(fileName, btn) {
+    if (isStandalone()) {
+      var lb = btn.textContent; btn.disabled = true; btn.textContent = "讀取中…";
+      try {
+        var r0 = await fetch(DOWNLOAD_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: fileName }) });
+        if (!r0.ok) throw new Error(r0.status);
+        var b0 = await r0.blob();
+        if (/\.pdf$/i.test(fileName) && !/pdf/.test(b0.type)) b0 = new Blob([b0], { type: "application/pdf" });
+        await saveBlob(b0, fileName);
+      } catch (e) {
+        alert("檔案讀取失敗：請確認檔案已放在 OneDrive 專用資料夾，檔名為「" + fileName + "」。");
+      } finally { btn.disabled = false; btn.textContent = lb; }
+      return;
+    }
     var label = btn.textContent, win = null;
     try { win = window.open("", "_blank"); if (win) win.document.write("<p style=\"font:16px sans-serif;padding:24px\">檔案讀取中…</p>"); } catch (e) { win = null; }
     btn.disabled = true; btn.textContent = "讀取中…";
@@ -2831,6 +2855,40 @@ function loadOneDriveImage(imgElementId, fileName) {
     ]);
   }
 
+  /* ---------- 存檔：手機用「分享」存到檔案，電腦直接下載 ---------- */
+  function isStandalone() { return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; }
+  function isTouch() { return !!(window.matchMedia && matchMedia("(pointer: coarse)").matches); }
+  function dlBlob(blob, name) {
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+  }
+  function canShareFile(file) { try { return !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { return false; } }
+  function shareFile(blob, name, file) {
+    return navigator.share({ files: [file], title: name }).catch(function (e) {
+      if (e && e.name === "AbortError") return;          /* 使用者自己按取消 */
+      if (e && e.name === "NotAllowedError") { saveSheet(blob, name, file); return; }   /* 準備太久，要再按一次 */
+      dlBlob(blob, name);
+    });
+  }
+  function saveBlob(blob, name) {
+    var file = null; try { file = new File([blob], name, { type: blob.type }); } catch (e) {}
+    if ((isStandalone() || isTouch()) && canShareFile(file)) return shareFile(blob, name, file);
+    dlBlob(blob, name); return Promise.resolve();
+  }
+  /* 檔案準備好了，但手機要求「再按一次」才能開分享選單 */
+  function saveSheet(blob, name, file) {
+    var go = el("button", { type: "button", class: "dlg-go", text: "儲存／分享檔案" }), no = el("button", { type: "button", class: "dlg-ok", text: "關閉" });
+    var d = el("div", { class: "dlg", style: "z-index:400", role: "dialog", "aria-modal": "true" }, [el("div", { class: "dlg-box" }, [
+      el("h3", { text: "檔案已準備好" }), el("p", { style: "word-break:break-all", text: name }),
+      el("p", { class: "dlg-sub", text: "按下後選「儲存到檔案」或傳到 LINE、Email。" }),
+      el("div", { class: "dlg-btns" }, [go, no])
+    ])]);
+    go.addEventListener("click", function () { d.remove(); if (canShareFile(file)) shareFile(blob, name, file); else dlBlob(blob, name); });
+    no.addEventListener("click", function () { d.remove(); });
+    document.body.appendChild(d); go.focus();
+  }
+  window.saveBlob = saveBlob;
+
   /* ---------- 匯出 Excel ---------- */
   var xlsxLoading = null;
   function loadXlsx() {
@@ -2866,15 +2924,16 @@ function loadOneDriveImage(imgElementId, fileName) {
   }
   function saveCsv(name, aoa) {
     var csv = "﻿" + aoa.map(function (r) { return r.map(function (v) { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(","); }).join("\r\n");
-    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    a.download = name + ".csv"; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    saveBlob(new Blob([csv], { type: "text/csv;charset=utf-8" }), name + ".csv");
   }
   function exportAoa(name, aoa) {
     loadXlsx().then(function () {
       var ws = XLSX.utils.aoa_to_sheet(aoa), wb = XLSX.utils.book_new();
       ws["!cols"] = aoa[0].map(function (_, i) { return { wch: Math.min(40, Math.max.apply(null, aoa.map(function (r) { return String(r[i] || "").length * 2 + 2; }))) }; });
       applyKaiFont(ws);
-      XLSX.utils.book_append_sheet(wb, ws, "紀錄"); XLSX.writeFile(wb, name + ".xlsx", { cellStyles: true });
+      XLSX.utils.book_append_sheet(wb, ws, "紀錄");
+      var out = XLSX.write(wb, { bookType: "xlsx", type: "array", cellStyles: true });
+      saveBlob(new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), name + ".xlsx");
     }).catch(function () { saveCsv(name, aoa); });
   }
   function stamp() { var d = new Date(), p = function (n) { return String(n).padStart(2, "0"); }; return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()); }
@@ -3234,6 +3293,7 @@ function loadOneDriveImage(imgElementId, fileName) {
     if (sys && SRC[sys]) S.sys = sys;
     if (view) S.view = view; else if (S.view === "items") S.view = "month";
     $("portalRoot").classList.add("hidden"); $("recRoot").classList.remove("hidden"); window.scrollTo(0, 0); paint();
+    loadXlsx().catch(function () {});
   };
   $("recBack").addEventListener("click", function () { $("recRoot").classList.add("hidden"); $("portalRoot").classList.remove("hidden"); window.scrollTo(0, 0); });
   $("rtFire").addEventListener("click", function () { S.sys = "fire"; paint(); });
@@ -3296,7 +3356,7 @@ function loadOneDriveImage(imgElementId, fileName) {
     var scopeNote = [t && t !== "all" ? (src.types[t] || t) : "", fl && fl !== "all" ? (fl === "none" ? "未註記樓層" : fl) : ""].filter(Boolean).join("、");
     var now = new Date(), p2 = function (n) { return String(n).padStart(2, "0"); };
     var printed = now.getFullYear() + "/" + p2(now.getMonth() + 1) + "/" + p2(now.getDate()) + " " + p2(now.getHours()) + ":" + p2(now.getMinutes());
-    var pages = Object.keys(groups).sort().map(function (f) {
+    var pages = Object.keys(groups).sort().map(function (f, pi) {
       var g = groups[f].slice().sort(function (a, b) { return floorRank(a.fl) - floorRank(b.fl) || a.id.localeCompare(b.id); });
       var c = { ok: 0, no: 0, ab: 0 }; g.forEach(function (r) { c[r.st]++; });
       var pct = g.length ? Math.round((c.ok + c.ab) / g.length * 100) : 0;
@@ -3314,7 +3374,7 @@ function loadOneDriveImage(imgElementId, fileName) {
       var fxHtml = isFire && src.fix ? "<h3>異常及改善追蹤</h3>" + (fxs.length ? "<table><thead><tr><th>序號</th><th>設備編號</th><th>異常項目</th><th>發現日期</th><th>接收日期</th><th>改善方式</th><th>完成日期</th><th>改善人員</th><th>狀態</th></tr></thead><tbody>" +
         fxs.map(function (e) { return "<tr><td>" + hx(e.key) + "</td><td>" + hx(e.id) + "</td><td>" + hx(e.item + (e.note ? "｜" + e.note : "")) + "</td><td>" + hx((e.when || "").replace(/\s.*$/, "")) + "</td><td>" + hx(e.recv) + "</td><td>" + hx(e.desc) + "</td><td>" + hx(e.done) + "</td><td>" + hx(e.fixer) + "</td><td>" + hx(FXN[e.fs]) + "</td></tr>"; }).join("") +
         "</tbody></table>" : "<p class='none'>本月此廠區無異常紀錄。</p>") : "";
-      return "<section class='page'>" +
+      return "<section class='page" + (pi ? " pb" : "") + "'>" +
         "<header><div class='co'>" + hx(comp) + "　" + hx(org) + "</div><h1>" + hx(src.name) + "設備點檢紀錄表</h1>" +
         "<div class='meta'><span>廠區：<b>" + hx(FACT[f] || f) + "</b></span><span>月份：<b>" + hx(ymLabel(ym)) + "</b></span>" + (scopeNote ? "<span>範圍：<b>" + hx(scopeNote) + "</b></span>" : "") + "<span>列印：" + hx(printed) + "</span></div></header>" +
         "<div class='sum'><div><span>設備總數</span><b>" + g.length + "</b></div><div><span>已點檢</span><b>" + (c.ok + c.ab) + "</b></div><div><span>未點檢</span><b class='r'>" + c.no + "</b></div><div><span>異常</span><b class='a'>" + c.ab + "</b></div><div><span>完成率</span><b>" + pct + "%</b></div></div>" +
@@ -3329,14 +3389,62 @@ function loadOneDriveImage(imgElementId, fileName) {
       "h3{font-size:13px;margin:14px 0 6px;padding-left:6px;border-left:3px solid #1f3a5a}table{width:100%;border-collapse:collapse}th,td,button,h1,h3{font-family:inherit}th,td{border:1px solid #c9d3cd;padding:3px 5px;text-align:left;vertical-align:top}th{background:#eef2f0;font-weight:700;white-space:nowrap}tr{break-inside:avoid}" +
       "tr.no td.st{color:#b42318;font-weight:700}tr.ab td{background:#fdf6e9}tr.ab td.st{color:#9a5b00;font-weight:700}.none{color:#55625b}" +
       ".sign{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:20px;break-inside:avoid}.sign div{border:1px solid #c9d3cd;height:64px;padding:4px 8px;font-size:11px;color:#55625b}" +
-      "@media print{.bar{display:none}.page{padding:0;max-width:none}}";
+      "@media screen{.page{min-width:720px}}@media print{.page{padding:0;max-width:none;min-width:0}}";
     var title = src.name + "點檢報表_" + ym.replace("-", "") + (Object.keys(groups).length === 1 ? "_" + (FACT[Object.keys(groups)[0]] || Object.keys(groups)[0]).replace(/\s/g, "") : "_各廠");
     var html = "<!doctype html><html lang='zh-Hant'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>" + hx(title) + "</title><style>" + css + "</style></head><body>" +
-      "<div class='bar'><button type='button' onclick='window.print()'>列印／另存為 PDF</button><span>在列印視窗的「目的地」選「另存為 PDF」即可下載。共 " + Object.keys(groups).length + " 個廠區，每個廠區一頁起。</span></div>" + pages + "</body></html>";
-    var w = window.open("", "_blank");
-    if (!w) { alert("瀏覽器擋住了新視窗，請允許此網站開啟彈出式視窗後再試一次。"); return; }
-    w.document.open(); w.document.write(html); w.document.close();
-    setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 500);
+      "<div id='rptBody'>" + pages + "</div>" +
+      "<script src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'><\/script></body></html>";
+    showReport(html, title);
+  }
+  /* 報表畫面：開在同一頁，返回鍵、手機的「上一頁」都能回來 */
+  function showReport(html, title) {
+    var back = el("button", { type: "button", class: "rpt-back", text: "← 返回" });
+    var pdf = el("button", { type: "button", class: "rpt-btn", text: "下載 PDF" });
+    var prt = el("button", { type: "button", class: "rpt-btn ghost", text: "列印" });
+    var frame = el("iframe", { class: "rpt-frame", title: "點檢報表預覽" });
+    var ov = el("div", { class: "rpt-ov", role: "dialog", "aria-modal": "true", "aria-label": title }, [
+      el("div", { class: "rpt-bar" }, [back, el("b", { class: "rpt-ttl", text: title }), pdf, prt]), frame
+    ]);
+    if (isTouch()) prt.style.display = "none";   /* 手機的列印存不了檔，只留下載 PDF */
+    frame.srcdoc = html;
+    document.body.appendChild(ov);
+    var closed = false, ready = null, busy = false;
+    function close() { if (closed) return; closed = true; ov.remove(); window.removeEventListener("popstate", close); document.removeEventListener("keydown", onKey); }
+    function onKey(e) { if (e.key === "Escape") goBack(); }
+    function goBack() { if (history.state && history.state.rpt) history.back(); else close(); }
+    try { history.pushState({ rpt: 1 }, ""); } catch (e) {}
+    window.addEventListener("popstate", close);
+    document.addEventListener("keydown", onKey);
+    back.addEventListener("click", goBack);
+    back.focus();
+    prt.addEventListener("click", function () { try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch (e) { alert("這台裝置不能直接列印，請改按「下載 PDF」。"); } });
+    pdf.addEventListener("click", function () {
+      if (busy) return;
+      if (ready) { saveBlob(ready, title + ".pdf"); return; }
+      busy = true; pdf.disabled = true; pdf.textContent = "產生中…";
+      var tries = 0;
+      (function waitLib() {
+        var w = frame.contentWindow;
+        if (!(w && w.html2pdf)) {
+          if (++tries > 75) { busy = false; pdf.disabled = false; pdf.textContent = "下載 PDF"; alert("PDF 工具載入失敗，請確認網路後再試一次。"); return; }
+          return setTimeout(waitLib, 200);
+        }
+        w.html2pdf().set({
+          margin: [8, 6, 8, 6], filename: title + ".pdf",
+          image: { type: "jpeg", quality: 0.95 },
+          html2canvas: { scale: 2, backgroundColor: "#ffffff" },
+          jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+          pagebreak: { mode: ["css"], before: ".pb", avoid: ["tr", ".sum", ".sign", "header"] }
+        }).from(w.document.getElementById("rptBody")).outputPdf("blob").then(function (b) {
+          ready = new Blob([b], { type: "application/pdf" });
+          busy = false; pdf.disabled = false; pdf.textContent = "儲存 PDF";
+          return saveBlob(ready, title + ".pdf");
+        }).catch(function (e) {
+          busy = false; pdf.disabled = false; pdf.textContent = "下載 PDF";
+          alert("PDF 產生失敗（" + ((e && e.message) || e) + "），請再試一次。");
+        });
+      })();
+    });
   }
   $("rmPdf").addEventListener("click", printReport);
   $("rhExport").addEventListener("click", function () {
