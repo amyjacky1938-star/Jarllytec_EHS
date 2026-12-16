@@ -570,6 +570,7 @@
       <button type="button" id="rvHist" aria-pressed="false">歷史紀錄</button>
       <button type="button" id="rvQual" aria-pressed="false" hidden>水質報告</button>
       <button type="button" id="rvFix" aria-pressed="false" hidden>異常改善</button>
+      <button type="button" id="rvExp" aria-pressed="false" hidden>乾粉效期</button>
       <button type="button" id="rvItems" aria-pressed="false">點檢項目</button>
     </div>
 
@@ -581,6 +582,25 @@
     </div>
 
     <div id="recItems" class="hidden"><div id="riBody"></div></div>
+
+    <div id="recExp" class="hidden">
+      <div class="rec-bar">
+        <select id="rxFactory" aria-label="廠區"></select>
+        <select id="rxStatus" aria-label="效期狀態">
+          <option value="all">全部效期</option>
+          <option value="over">已過期</option>
+          <option value="m3">3 個月內到期</option>
+          <option value="m6">3～6 個月內到期</option>
+          <option value="ok">效期內（6 個月以上）</option>
+          <option value="none">未填或無法判讀</option>
+        </select>
+        <label style="font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px">到期年月 <input type="month" id="rxMonth"></label>
+        <input type="search" id="rxQ" placeholder="搜尋設備編號、位置" aria-label="搜尋">
+        <button type="button" class="rbtn ghost" id="rxReload">重新整理</button>
+        <button type="button" class="rbtn" id="rxExport">匯出 Excel</button>
+      </div>
+      <div id="rxBody"></div>
+    </div>
 
     <div id="recFix" class="hidden">
       <div class="rec-bar">
@@ -2365,11 +2385,11 @@ function loadOneDriveImage(imgElementId, fileName) {
     var b = SRC[sys].fixListApi ? postJson(SRC[sys].fixListApi, JSON.stringify({ action: "list" })).catch(function (e) { return { __err: e.message || String(e) }; }) : Promise.resolve(null);
     return Promise.all([a, b]);
   }
-  function boxFor() { return S.view === "qual" ? $("rqBody") : S.view === "fix" ? $("rfBody") : $("rmBody"); }
+  function boxFor() { return S.view === "qual" ? $("rqBody") : S.view === "fix" ? $("rfBody") : S.view === "exp" ? $("rxBody") : $("rmBody"); }
   function repaint(sys) {
     if (S.sys !== sys || $("recRoot").classList.contains("hidden")) return;
     fillMonthFilters();
-    if (S.view === "month") renderMonth(); else if (S.view === "qual") renderQual(); else if (S.view === "fix") renderFix();
+    if (S.view === "month") renderMonth(); else if (S.view === "qual") renderQual(); else if (S.view === "fix") renderFix(); else if (S.view === "exp") renderExp();
   }
   S.refreshing = {};
   function refreshSys(sys) {
@@ -3263,6 +3283,106 @@ function loadOneDriveImage(imgElementId, fileName) {
     })));
   });
 
+  /* ---------- 滅火器效期查詢 ---------- */
+  /* 效期可能是 2029/08/30、2029/08、29.08.30、118/08/30（民國）等寫法；只有年月時視為該月最後一天 */
+  function parseExp(v) {
+    var s = String(v || "").trim(); if (!s) return null;
+    var m = s.match(/(\d{2,4})\s*[\/\.\-年]\s*(\d{1,2})(?:\s*[\/\.\-月]\s*(\d{1,2}))?/);
+    if (!m) return null;
+    var y = +m[1], mo = +m[2], d = m[3] ? +m[3] : 0;
+    if (m[1].length === 2) y += 2000;            /* 29.08.30 → 2029 */
+    else if (y >= 100 && y < 1911) y += 1911;    /* 民國年 */
+    if (mo < 1 || mo > 12 || y < 2000 || y > 2100) return null;
+    return d ? new Date(y, mo - 1, d) : new Date(y, mo, 0);
+  }
+  var XN = { over: "已過期", m3: "3 個月內到期", m6: "6 個月內到期", ok: "效期內", none: "未填效期" };
+  var XC = { over: "no", m3: "ab", m6: "doing", ok: "ok", none: "" };
+  function expRows() {
+    var M = S.month.fire; if (!M) return [];
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    return M.rows.filter(function (r) { return r.t === "DCP"; }).map(   /* 只有乾粉滅火器有效期；二氧化碳滅火器以重量管理，不列入 */function (r) {
+      var d = parseExp(r.exp), days = d ? Math.round((d - today) / 86400000) : null;
+      var k = d == null ? "none" : days < 0 ? "over" : days <= 90 ? "m3" : days <= 180 ? "m6" : "ok";
+      return Object.assign({}, r, { xd: d, xdays: days, xk: k });
+    });
+  }
+  function remainText(r) {
+    if (r.xdays == null) return r.exp ? "無法判讀" : "";
+    if (r.xdays < 0) return "已過期 " + (-r.xdays) + " 天";
+    if (r.xdays === 0) return "今天到期";
+    return r.xdays <= 90 ? "剩 " + r.xdays + " 天" : "約 " + Math.floor(r.xdays / 30) + " 個月";
+  }
+  function fmtD(d) { return d ? d.getFullYear() + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + String(d.getDate()).padStart(2, "0") : ""; }
+  function expScope(rows) {
+    var f = $("rxFactory").value;
+    return rows.filter(function (r) {
+      if (f && f !== "all" && r.f !== f) return false;
+      return true;
+    });
+  }
+  function expFiltered() {
+    var st = $("rxStatus").value, ym = $("rxMonth").value, q = $("rxQ").value.trim().toUpperCase();
+    return expScope(expRows()).filter(function (r) {
+      if (st !== "all" && r.xk !== st) return false;
+      if (ym) { if (!r.xd) return false; var p = ym.split("-"); if (r.xd.getFullYear() !== +p[0] || r.xd.getMonth() !== +p[1] - 1) return false; }
+      if (q && (r.id + " " + r.loc).toUpperCase().indexOf(q) < 0) return false;
+      return true;
+    }).sort(function (a, b) {
+      if (!a.xd && !b.xd) return a.id.localeCompare(b.id);
+      if (!a.xd) return 1; if (!b.xd) return -1;
+      return a.xd - b.xd || a.id.localeCompare(b.id);
+    });
+  }
+  function fillExpFactory() {
+    var fs = {}; expRows().forEach(function (r) { fs[r.f] = 1; });
+    var sel = $("rxFactory"), v = sel.value; sel.textContent = "";
+    sel.appendChild(el("option", { value: "all", text: "全部廠區" }));
+    Object.keys(fs).sort().forEach(function (k) { sel.appendChild(el("option", { value: k, text: FACT[k] || k })); });
+    if (fs[v]) sel.value = v;
+  }
+  function renderExp() {
+    var box = $("rxBody"), M = S.month.fire; if (!M) return;
+    fillExpFactory();
+    box.textContent = "";
+    var sc = expScope(expRows()), c = { over: 0, m3: 0, m6: 0, ok: 0, none: 0 };
+    sc.forEach(function (r) { c[r.xk]++; });
+    var kp = el("div", { class: "kpis" });
+    [["over", "已過期", "no"], ["m3", "3 個月內到期", "ab"], ["m6", "3～6 個月內到期", "ab"], ["none", "未填效期", ""]].forEach(function (k) {
+      var card = el("div", { class: "kpi " + k[2], style: "cursor:pointer", title: "點一下只看這一類", "data-xk": k[0] }, [el("span", { text: k[1] }), el("b", { text: String(c[k[0]]) })]);
+      kp.appendChild(card);
+    });
+    box.appendChild(kp);
+    var rows = expFiltered();
+    box.appendChild(el("div", { class: "rec-meta", text: "乾粉滅火器共 " + sc.length + " 支（效期內 " + c.ok + " 支）· 符合條件 " + rows.length + " 支 · 依到期日排序 · " + staleNote(M) }));
+    if (!rows.length) { box.appendChild(el("div", { class: "rec-msg", text: "沒有符合條件的乾粉滅火器。" })); return; }
+    var tb = el("tbody");
+    rows.slice(0, S.limit).forEach(function (r) {
+      tb.appendChild(el("tr", null, [
+        el("td", { class: "mono", text: r.id }), el("td", { text: SRC.fire.types[r.t] || r.t }), el("td", { text: FACT[r.f] || r.f }),
+        el("td", { class: "mono", text: r.fl || "—" }), el("td", { text: r.loc || "—" }),
+        el("td", { class: "mono", text: r.xd ? fmtD(r.xd) : (r.exp || "—") }), el("td", { class: "mono", text: remainText(r) }),
+        el("td", null, [el("span", { class: "st " + XC[r.xk], text: XN[r.xk] })])
+      ]));
+    });
+    box.appendChild(el("div", { class: "tbox" }, [el("table", null, [el("thead", null, [el("tr", null, ["設備編號", "類型", "廠區", "樓層", "位置", "效期", "剩餘", "狀態"].map(function (h) { return el("th", { text: h }); }))]), tb])]));
+    if (rows.length > S.limit) box.appendChild(el("div", { class: "more-row" }, [el("button", { type: "button", class: "rbtn ghost", id: "rxMore", text: "再顯示 200 筆（共 " + rows.length + " 筆）" })]));
+    if (c.none && c.none === sc.length) box.appendChild(diagBox("fire"));
+  }
+  ["rxFactory", "rxStatus", "rxMonth"].forEach(function (i) { $(i).addEventListener("change", function () { S.limit = 200; renderExp(); }); });
+  $("rxQ").addEventListener("input", function () { S.limit = 200; renderExp(); });
+  $("rxReload").addEventListener("click", function () { loadMonth(true); });
+  $("rxExport").addEventListener("click", function () {
+    var rows = expFiltered(); if (!rows.length) return;
+    exportAoa("乾粉滅火器效期查詢_" + stamp(), [["設備編號", "類型", "廠區", "樓層", "位置", "效期", "剩餘", "狀態"]].concat(rows.map(function (r) {
+      return [r.id, SRC.fire.types[r.t] || r.t, FACT[r.f] || r.f, r.fl, r.loc, r.xd ? fmtD(r.xd) : r.exp, remainText(r), XN[r.xk]];
+    })));
+  });
+  document.addEventListener("click", function (e) {
+    if (e.target.id === "rxMore") { S.limit += 200; renderExp(); return; }
+    var k = e.target.closest && e.target.closest("[data-xk]");
+    if (k && $("rxBody").contains(k)) { $("rxStatus").value = k.getAttribute("data-xk"); S.limit = 200; renderExp(); }
+  });
+
   /* ---------- 切換 ---------- */
   function paint() {
     $("rtFire").setAttribute("aria-selected", String(S.sys === "fire"));
@@ -3278,6 +3398,10 @@ function loadOneDriveImage(imgElementId, fileName) {
     $("rvFix").hidden = !SRC[S.sys].fix;
     $("rvFix").setAttribute("aria-pressed", String(S.view === "fix"));
     $("recFix").classList.toggle("hidden", S.view !== "fix");
+    if (S.sys !== "fire" && S.view === "exp") S.view = "month";
+    $("rvExp").hidden = S.sys !== "fire";
+    $("rvExp").setAttribute("aria-pressed", String(S.view === "exp"));
+    $("recExp").classList.toggle("hidden", S.view !== "exp");
     $("rvItems").setAttribute("aria-pressed", String(S.view === "items"));
     $("recItems").classList.toggle("hidden", S.view !== "items");
     $("recMonth").classList.toggle("hidden", S.view !== "month");
@@ -3287,6 +3411,7 @@ function loadOneDriveImage(imgElementId, fileName) {
     else if (S.view === "items") renderItems();
     else if (S.view === "fix") loadMonth();
     else if (S.view === "qual") loadMonth();
+    else if (S.view === "exp") loadMonth();
     else renderHist();
   }
   window.openRecords = function (view, sys) {
@@ -3303,6 +3428,7 @@ function loadOneDriveImage(imgElementId, fileName) {
   $("rvQual").addEventListener("click", function () { S.view = "qual"; paint(); });
   $("rvItems").addEventListener("click", function () { S.view = "items"; paint(); });
   $("rvFix").addEventListener("click", function () { S.view = "fix"; paint(); });
+  $("rvExp").addEventListener("click", function () { S.view = "exp"; paint(); });
   $("rqFactory").addEventListener("change", function () { renderQual(); });
   $("rqQ").addEventListener("input", function () { renderQual(); });
   $("rqReload").addEventListener("click", function () { loadMonth(true); });
