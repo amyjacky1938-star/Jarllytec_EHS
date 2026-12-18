@@ -25,10 +25,14 @@
       mail:   "https://claude.ai/artifact/MsV4qyhg33SXRRcZ6c3Ddw",   // 管理部：掛號信簽收簿
       patrol: "https://claude.ai/artifact/Wehe4kdcKi7yH774cPmm5R"    // 勞安室：廠區衛生巡查紀錄表
     },
+    /* 工號＋PIN 登入：貼上「平台登入」Power Automate 流程的 HTTP 網址。留空 "" ＝維持原本填姓名的方式 */
+    loginApi: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/25/workflows/03898661c5334118bf8b5c972e3416ad/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=5cnVxK5XWdAqCKBdxv2lG9dDxbQRA7HHXPnZdAA0mIU",
+    /* false＝試用中：只有網址加 ?pintest 才用工號登入，其他人照舊；測試沒問題再改成 true 正式啟用 */
+    loginLive: true,
     patrolDepts: ["勞安室", "管理部", "集團管理處"],   // 哪些部門看得到「廠區衛生巡查紀錄表」；留空 [] 代表所有人都看得到
     adminDepts: ["管理部", "勞安室", "集團管理處"],   // 哪些部門登入後看得到「管理部專區」
     healthDepts: ["勞安室"],                          // 哪些部門登入後看得到「健康檢查資料中心」
-    depts: ["勞安室","管理部","製造一部","製造二部","製造三部","光纖業務部","研發一部","研發二部","研發三部","研發四部",
+    depts: ["勞安室","管理部","製造一部","製造二部","製造三部","光纖部","研發一部","研發二部","研發三部","研發四部",
             "集團管理處","集團人資處","集團資訊處","集團財務處","集團業務中心","專案開發部","工程部","品保部","專利商標部","資材部",
             "品質中心","總經理室","永續發展部"]
   };
@@ -50,6 +54,7 @@
   .hidden, [hidden] { display: none !important; }
   .wrap { max-width: 992px; margin: 0 auto; padding: 0 16px 40px; }
   #signin { max-width: 480px; margin-left: auto; margin-right: auto; }
+  #signin.setting > h2:first-child, #signin.setting > p.sub:first-of-type { display: none; }
 
   .coband { background: #fff; padding: 10px max(16px, env(safe-area-inset-left, 0px)); border-bottom: 1px solid var(--line); }
   .onsite { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; font-size: 12px; font-weight: 700; color: #475569; background: #eef2f0; border-radius: 999px; padding: 3px 9px; margin-top: auto; }
@@ -87,7 +92,7 @@
   .card h2 { margin: 0 0 4px; font-size: 19px; }
   .sub { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.6; }
   label.f { display: block; font-size: 14px; font-weight: 700; color: #36423c; margin: 14px 0 6px; }
-  input[type=text], select {
+  input[type=text], input[type=password], select {
     width: 100%; height: 48px; border: 1px solid #c4cfc8; border-radius: 12px; padding: 0 14px;
     font: inherit; font-size: 16px; color: var(--ink); background: #fafcfb;
   }
@@ -428,22 +433,58 @@
     <h2 data-t="signTitle">請先填寫身分</h2>
     <p class="sub" data-t="signSub">進入各系統時會自動帶入你的姓名。</p>
     <form id="signForm" novalidate>
+      <div id="modePin" class="hidden">
+        <label class="f" for="eid" data-t="empId">工號</label>
+        <input type="text" id="eid" inputmode="numeric" autocomplete="username" maxlength="12" placeholder="例如：100032">
+        <label class="f" for="pin" data-t="pin">PIN（4 位數字）</label>
+        <input type="password" id="pin" inputmode="numeric" autocomplete="current-password" maxlength="4" placeholder="••••">
+      </div>
+      <div id="modeName">
       <label class="f" for="nm" data-t="name">姓名</label>
       <input type="text" id="nm" autocomplete="name" data-tp="namePh" placeholder="例如：張小明">
       <label class="f" for="dp" data-t="dept">所屬部門</label>
       <select id="dp"></select>
       <label class="check"><input type="checkbox" id="rm"> <span data-t="remember">今天在這支手機記住我（個人手機才勾）</span></label>
+      </div>
       <div class="err" id="err" role="alert"></div>
       <button class="btn" type="submit" data-t="enter">進入</button>
     </form>
-    <div class="note" data-t="signNote">此入口只用來辨識身分，不是密碼鎖。健康檢查資料只有勞安室看得到，進入時還要另外登入。</div>
+    <div class="note" id="signNote" data-t="signNote">此入口只用來辨識身分，不是密碼鎖。健康檢查資料只有勞安室看得到，進入時還要另外登入。</div>
+    <!-- 第一次登入：自己設定 PIN -->
+    <form id="setPinForm" class="hidden" novalidate>
+      <h2 data-t="setPinT">第一次登入，請設定你的 PIN</h2>
+      <p class="sub" id="setPinSub" data-t="setPinSub">PIN 是 4 位數字，只有你自己知道。不要用生日、0000、1234 這類容易猜的數字。</p>
+      <label class="f" for="np1" data-t="newPin">新的 PIN</label>
+      <input type="password" id="np1" inputmode="numeric" autocomplete="new-password" maxlength="4" placeholder="••••">
+      <label class="f" for="np2" data-t="newPin2">再輸入一次</label>
+      <input type="password" id="np2" inputmode="numeric" autocomplete="new-password" maxlength="4" placeholder="••••">
+      <div class="err" id="setErr" role="alert"></div>
+      <button class="btn" type="submit" data-t="setPinBtn">設定並登入</button>
+      <button class="linkbtn" type="button" id="setBack" data-t="back">返回</button>
+    </form>
   </section>
+  <!-- 修改 PIN -->
+  <div class="dlg hidden" id="chgDlg" role="dialog" aria-modal="true" aria-labelledby="chgT">
+    <form class="dlg-box" id="chgForm" novalidate style="text-align:left">
+      <h3 id="chgT" data-t="chgT">修改 PIN</h3>
+      <label class="f" for="op" data-t="oldPin">目前的 PIN</label>
+      <input type="password" id="op" inputmode="numeric" autocomplete="current-password" maxlength="4">
+      <label class="f" for="cp1" data-t="newPin">新的 PIN</label>
+      <input type="password" id="cp1" inputmode="numeric" autocomplete="new-password" maxlength="4">
+      <label class="f" for="cp2" data-t="newPin2">再輸入一次</label>
+      <input type="password" id="cp2" inputmode="numeric" autocomplete="new-password" maxlength="4">
+      <div class="err" id="chgErr" role="alert"></div>
+      <button class="btn" type="submit" data-t="chgBtn">確認修改</button>
+      <button class="linkbtn" type="button" id="chgCancel" data-t="cancel">取消</button>
+    </form>
+  </div>
 
   <!-- 系統選單 -->
   <section id="home" class="hidden">
     <div class="hello">
       <div class="who"><b id="whoName">-</b><span id="whoDept">-</span></div>
-      <button type="button" class="linkbtn" id="switchUser" data-t="switch">切換使用者</button>
+      <span><button type="button" class="linkbtn hidden" id="chgPin" data-t="chgT">修改 PIN</button>
+      <button type="button" class="linkbtn" id="switchUser" data-t="switch">切換使用者</button></span>
     </div>
 
     <div class="grid">
@@ -701,7 +742,7 @@
                 <option value="製造一部">製造一部</option>
                 <option value="製造二部">製造二部</option>
                 <option value="製造三部">製造三部</option>
-                <option value="光纖業務部">光纖業務部</option>
+                <option value="光纖部">光纖部</option>
                 <option value="研發一部">研發一部</option>
                 <option value="研發二部">研發二部</option>
                 <option value="研發三部">研發三部</option>
@@ -2124,6 +2165,13 @@ function loadOneDriveImage(imgElementId, fileName) {
       title: "兆利 EHS 智慧管理平台", signTitle: "請先填寫身分", signSub: "進入各系統時會自動帶入你的姓名。",
       name: "姓名", namePh: "例如：張小明", dept: "所屬部門", remember: "今天在這支手機記住我（個人手機才勾）", enter: "進入",
       signNote: "此入口只用來辨識身分，不是密碼鎖。健康檢查資料只有勞安室看得到，進入時還要另外登入。",
+      empId: "工號", pin: "PIN（4 位數字）", pinTitle: "請用工號登入", pinSub: "輸入工號和 4 位數 PIN。第一次登入會請你自己設定 PIN。",
+      pinNote: "每次開啟平台都要輸入 PIN。本平台會記錄登入與使用紀錄（工號、姓名、時間、裝置），僅供環安衛管理使用。忘記 PIN 或被鎖定請洽勞安室。",
+      setPinT: "第一次登入，請設定你的 PIN", setPinSub: "PIN 是 4 位數字，只有你自己知道。不要用生日、0000、1234 這類容易猜的數字。",
+      newPin: "新的 PIN", newPin2: "再輸入一次", setPinBtn: "設定並登入", back: "返回", chgT: "修改 PIN", oldPin: "目前的 PIN", chgBtn: "確認修改", cancel: "取消",
+      eNeedId: "請輸入工號", ePin4: "PIN 要是 4 位數字", eBad: "工號或 PIN 錯誤（連續錯 5 次會鎖定）", eLock: "錯誤次數太多，帳號已鎖定，請洽勞安室解鎖。",
+      eNet: "連不上登入系統，請確認網路後再試。", eSame: "兩次輸入的 PIN 不一樣", eWeak: "這個 PIN 太好猜了，請換一組", eHas: "這個工號已經設定過 PIN，請回上一頁直接登入。",
+      okChg: "PIN 已修改。", busy: "處理中…",
       switch: "切換使用者", fire: "消防點檢", fireSub: "滅火器、消防栓、緩降機", onsite: "僅限現場掃碼",
       dlgT: "請到現場掃描 QR Code", dlgP: "點檢必須在設備現場進行：用手機相機掃描設備上的 QR Code，就會直接開啟該設備的點檢畫面。",
       dlgS: "要查看點檢進度、歷史紀錄或點檢項目，請使用「點檢紀錄與項目」。", dlgGo: "查看點檢紀錄與項目", dlgOk: "知道了",
@@ -2138,6 +2186,13 @@ function loadOneDriveImage(imgElementId, fileName) {
     th: {
       title: "แพลตฟอร์มบริหาร EHS อัจฉริยะ", power: "ตรวจน้ำไฟ", powerSub: "ตรวจปิดน้ำไฟก่อนเลิกงาน", powerTag: "สแกนที่หน้างาน｜ดูประวัติ", signTitle: "กรุณากรอกข้อมูลของคุณ", signSub: "ระบบจะใส่ชื่อของคุณให้อัตโนมัติเมื่อเข้าแต่ละระบบ",
       name: "ชื่อ", namePh: "ชื่อของคุณ", dept: "แผนก", remember: "จดจำฉันวันนี้ (เฉพาะโทรศัพท์ส่วนตัว)", enter: "เข้าสู่ระบบ",
+      empId: "รหัสพนักงาน", pin: "PIN (ตัวเลข 4 หลัก)", pinTitle: "เข้าสู่ระบบด้วยรหัสพนักงาน", pinSub: "ใส่รหัสพนักงานและ PIN 4 หลัก ครั้งแรกจะให้ตั้ง PIN เอง",
+      pinNote: "ต้องใส่ PIN ทุกครั้งที่เปิด ระบบจะบันทึกการเข้าใช้งาน (รหัส ชื่อ เวลา อุปกรณ์) ลืม PIN ติดต่อฝ่ายความปลอดภัย",
+      setPinT: "ครั้งแรก กรุณาตั้ง PIN", setPinSub: "PIN ตัวเลข 4 หลัก ห้ามใช้ 0000 หรือ 1234",
+      newPin: "PIN ใหม่", newPin2: "ใส่อีกครั้ง", setPinBtn: "ตั้งค่าและเข้าสู่ระบบ", back: "กลับ", chgT: "เปลี่ยน PIN", oldPin: "PIN ปัจจุบัน", chgBtn: "ยืนยัน", cancel: "ยกเลิก",
+      eNeedId: "กรุณาใส่รหัสพนักงาน", ePin4: "PIN ต้องเป็นตัวเลข 4 หลัก", eBad: "รหัสหรือ PIN ไม่ถูกต้อง", eLock: "ถูกล็อก กรุณาติดต่อฝ่ายความปลอดภัย",
+      eNet: "เชื่อมต่อไม่ได้ กรุณาลองใหม่", eSame: "PIN ไม่ตรงกัน", eWeak: "PIN เดาง่ายเกินไป", eHas: "รหัสนี้ตั้ง PIN แล้ว กรุณาเข้าสู่ระบบ",
+      okChg: "เปลี่ยน PIN แล้ว", busy: "กำลังดำเนินการ…",
       signNote: "หน้านี้ใช้ระบุตัวตนเท่านั้น ไม่ใช่รหัสผ่าน ระบบตรวจสุขภาพต้องเข้าสู่ระบบแยกต่างหาก",
       switch: "เปลี่ยนผู้ใช้", onsite: "สแกนที่หน้างานเท่านั้น",
       dlgT: "กรุณาสแกน QR Code ที่หน้างาน", dlgP: "การตรวจต้องทำที่ตัวอุปกรณ์: ใช้กล้องโทรศัพท์สแกน QR Code บนอุปกรณ์ ระบบจะเปิดหน้าตรวจของอุปกรณ์นั้นทันที",
@@ -2208,8 +2263,91 @@ function loadOneDriveImage(imgElementId, fileName) {
     setTimeout(function () { if (window.recPrefetch) window.recPrefetch(); }, 300);   /* 背景先讀消防資料 */
   }
 
+  /* ===== 工號＋PIN 登入（CONFIG.loginApi 有填才啟用） ===== */
+  var PIN_MODE = !!CONFIG.loginApi && (CONFIG.loginLive || /[?&]pintest/.test(location.search));
+  function tt(k) { return (T[lang] && T[lang][k]) || T.zh[k] || k; }
+  function device() { return /iPhone|iPad|Android|Mobile/i.test(navigator.userAgent) ? "手機" : "電腦"; }
+  function weakPin(p) { return /^(\d)\1{3}$/.test(p) || "0123 1234 2345 3456 4567 5678 6789 9876 8765 7654 6543 5432 4321 3210".indexOf(p) >= 0; }
+  async function loginCall(body, keep) {
+    body.device = device();
+    var r = await fetch(CONFIG.loginApi, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: !!keep });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    var j = await r.json(); if (typeof j === "string") j = JSON.parse(j);
+    return j || {};
+  }
+  function logAct(note) {
+    if (!PIN_MODE || !user || !user.empId) return;
+    loginCall({ action: "log", empId: user.empId, note: note }, true).catch(function () {});
+  }
+  function enterAs(j, empId) {
+    var u = { empId: empId, name: j.name || empId, dept: j.dept || "" };
+    try { sessionStorage.setItem(KEY, JSON.stringify(u)); } catch (e) {}
+    store(KEY, null); $("pin").value = ""; $("np1").value = ""; $("np2").value = "";
+    $("setPinForm").classList.add("hidden"); $("signForm").classList.remove("hidden"); $("signNote").classList.remove("hidden"); $("signin").classList.remove("setting");
+    show(u);
+  }
+  function busy(btn, on) { btn.disabled = on; if (on) { btn.dataset.txt = btn.textContent; btn.textContent = tt("busy"); } else if (btn.dataset.txt) btn.textContent = btn.dataset.txt; }
+  function resultMsg(res) { return res === "LOCK" ? tt("eLock") : res === "HASPIN" ? tt("eHas") : tt("eBad"); }
+  async function pinLogin() {
+    var id = $("eid").value.trim(), p = $("pin").value.trim(), e = $("err"), b = $("signForm").querySelector("button[type=submit]");
+    e.textContent = "";
+    if (!id) { e.textContent = tt("eNeedId"); $("eid").focus(); return; }
+    if (!/^\d{4}$/.test(p)) { e.textContent = tt("ePin4"); $("pin").focus(); return; }
+    busy(b, true);
+    try {
+      var j = await loginCall({ action: "login", empId: id, pin: p });
+      if (j.result === "OK") return enterAs(j, id);
+      if (j.result === "NEEDSET") { $("signForm").classList.add("hidden"); $("signNote").classList.add("hidden"); $("signin").classList.add("setting"); $("setPinForm").classList.remove("hidden"); $("np1").focus(); return; }
+      e.textContent = resultMsg(j.result); $("pin").value = ""; $("pin").focus();
+    } catch (x) { e.textContent = tt("eNet"); }
+    finally { busy(b, false); }
+  }
+  $("setPinForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    var id = $("eid").value.trim(), a = $("np1").value.trim(), c = $("np2").value.trim(), e = $("setErr"), b = this.querySelector("button[type=submit]");
+    e.textContent = "";
+    if (!/^\d{4}$/.test(a)) { e.textContent = tt("ePin4"); return; }
+    if (a !== c) { e.textContent = tt("eSame"); return; }
+    if (weakPin(a)) { e.textContent = tt("eWeak"); return; }
+    busy(b, true);
+    try {
+      var j = await loginCall({ action: "setpin", empId: id, newPin: a });
+      if (j.result === "SET") return enterAs(j, id);
+      e.textContent = resultMsg(j.result);
+    } catch (x) { e.textContent = tt("eNet"); }
+    finally { busy(b, false); }
+  });
+  $("setBack").addEventListener("click", function () { $("signin").classList.remove("setting"); $("setPinForm").classList.add("hidden"); $("signForm").classList.remove("hidden"); $("signNote").classList.remove("hidden"); $("pin").value = ""; });
+  $("chgPin").addEventListener("click", function () { $("op").value = $("cp1").value = $("cp2").value = ""; $("chgErr").textContent = ""; $("chgDlg").classList.remove("hidden"); $("op").focus(); });
+  $("chgCancel").addEventListener("click", function () { $("chgDlg").classList.add("hidden"); });
+  $("chgForm").addEventListener("submit", async function (ev) {
+    ev.preventDefault();
+    var o = $("op").value.trim(), a = $("cp1").value.trim(), c = $("cp2").value.trim(), e = $("chgErr"), b = this.querySelector("button[type=submit]");
+    e.style.color = ""; e.textContent = "";
+    if (!/^\d{4}$/.test(o) || !/^\d{4}$/.test(a)) { e.textContent = tt("ePin4"); return; }
+    if (a !== c) { e.textContent = tt("eSame"); return; }
+    if (weakPin(a)) { e.textContent = tt("eWeak"); return; }
+    busy(b, true);
+    try {
+      var j = await loginCall({ action: "change", empId: user.empId, pin: o, newPin: a });
+      if (j.result === "CHANGED") { e.style.color = "#14532d"; e.textContent = tt("okChg"); setTimeout(function () { $("chgDlg").classList.add("hidden"); }, 1200); }
+      else e.textContent = resultMsg(j.result);
+    } catch (x) { e.textContent = tt("eNet"); }
+    finally { busy(b, false); }
+  });
+  /* 記錄點了哪個功能 */
+  Array.prototype.forEach.call(document.querySelectorAll("#home .grid a.tile"), function (a) {
+    a.addEventListener("click", function () { var b = a.querySelector("b"); logAct("開啟：" + (b ? b.textContent.trim() : a.id)); });
+  });
+  if (PIN_MODE) {
+    $("modeName").classList.add("hidden"); $("modePin").classList.remove("hidden"); $("chgPin").classList.remove("hidden");
+    var _st = document.querySelector('#signin h2[data-t="signTitle"]'), _ss = document.querySelector('#signin p[data-t="signSub"]');
+    if (_st) _st.setAttribute("data-t", "pinTitle"); if (_ss) _ss.setAttribute("data-t", "pinSub"); $("signNote").setAttribute("data-t", "pinNote");
+  }
+
   $("signForm").addEventListener("submit", function (ev) {
     ev.preventDefault();
+    if (PIN_MODE) { pinLogin(); return; }
     var name = $("nm").value.trim();
     if (!name) { $("err").textContent = T[lang].needName; $("nm").focus(); return; }
     $("err").textContent = "";
@@ -2250,7 +2388,7 @@ function loadOneDriveImage(imgElementId, fileName) {
 
   $("switchUser").addEventListener("click", function () {
     try { executeLogout(); } catch (e) {}
-    store(KEY, null); try { sessionStorage.removeItem(KEY); } catch (e) {} $("nm").value = ""; show(null); $("nm").focus();
+    store(KEY, null); try { sessionStorage.removeItem(KEY); } catch (e) {} $("nm").value = ""; $("pin").value = ""; show(null); (PIN_MODE ? $("eid") : $("nm")).focus();
   });
   $("lzh").addEventListener("click", function () { setLang("zh"); if (user) show(user); });
   $("lth").addEventListener("click", function () { setLang("th"); if (user) show(user); });
@@ -2259,9 +2397,10 @@ function loadOneDriveImage(imgElementId, fileName) {
   var saved = null;
   try {
     saved = JSON.parse(sessionStorage.getItem(KEY) || "null");
-    if (!saved) { var ls = JSON.parse(load(KEY) || "null"); if (ls && ls.exp && ls.exp > Date.now()) saved = ls; else store(KEY, null); }
+    if (PIN_MODE) { if (saved && !saved.empId) saved = null; store(KEY, null); }
+    else if (!saved) { var ls = JSON.parse(load(KEY) || "null"); if (ls && ls.exp && ls.exp > Date.now()) saved = ls; else store(KEY, null); }
   } catch (e) { saved = null; }
-  if (saved && saved.name) { $("nm").value = saved.name; $("dp").value = saved.dept; show(saved); }
+  if (saved && saved.name) { $("nm").value = saved.name; $("dp").value = saved.dept; if (saved.empId) $("eid").value = saved.empId; show(saved); }
 })();
 </script>
 <script>
