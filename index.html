@@ -2165,9 +2165,9 @@ function loadOneDriveImage(imgElementId, fileName) {
       title: "兆利 EHS 智慧管理平台", signTitle: "請先填寫身分", signSub: "進入各系統時會自動帶入你的姓名。",
       name: "姓名", namePh: "例如：張小明", dept: "所屬部門", remember: "今天在這支手機記住我（個人手機才勾）", enter: "進入",
       signNote: "此入口只用來辨識身分，不是密碼鎖。健康檢查資料只有勞安室看得到，進入時還要另外登入。",
-      empId: "工號", pin: "PIN（4 位數字）", pinTitle: "請用工號登入", pinSub: "輸入工號和 4 位數 PIN。第一次登入會請你自己設定 PIN。",
+      empId: "工號", pin: "PIN（4 位數字）", pinTitle: "請用工號登入", pinSub: "輸入工號和 4 位數 PIN。第一次登入 PIN 請輸入 0000，系統會請你設定自己的 PIN。",
       pinNote: "每次開啟平台都要輸入 PIN。本平台會記錄登入與使用紀錄（工號、姓名、時間、裝置），僅供環安衛管理使用。忘記 PIN 或被鎖定請洽勞安室。",
-      setPinT: "第一次登入，請設定你的 PIN", setPinSub: "PIN 是 4 位數字，只有你自己知道。不要用生日、0000、1234 這類容易猜的數字。",
+      setPinT: "第一次登入，請設定你的 PIN", setPinSub: "請設定新的 4 位數 PIN，只有你自己知道。不能再用 0000，也不要用生日、1234 這類容易猜的數字。",
       newPin: "新的 PIN", newPin2: "再輸入一次", setPinBtn: "設定並登入", back: "返回", chgT: "修改 PIN", oldPin: "目前的 PIN", chgBtn: "確認修改", cancel: "取消",
       eNeedId: "請輸入工號", ePin4: "PIN 要是 4 位數字", eBad: "工號或 PIN 錯誤（連續錯 5 次會鎖定）", eLock: "錯誤次數太多，帳號已鎖定，請洽勞安室解鎖。",
       eNet: "連不上登入系統，請確認網路後再試。", eSame: "兩次輸入的 PIN 不一樣", eWeak: "這個 PIN 太好猜了，請換一組", eHas: "這個工號已經設定過 PIN，請回上一頁直接登入。",
@@ -2186,7 +2186,7 @@ function loadOneDriveImage(imgElementId, fileName) {
     th: {
       title: "แพลตฟอร์มบริหาร EHS อัจฉริยะ", power: "ตรวจน้ำไฟ", powerSub: "ตรวจปิดน้ำไฟก่อนเลิกงาน", powerTag: "สแกนที่หน้างาน｜ดูประวัติ", signTitle: "กรุณากรอกข้อมูลของคุณ", signSub: "ระบบจะใส่ชื่อของคุณให้อัตโนมัติเมื่อเข้าแต่ละระบบ",
       name: "ชื่อ", namePh: "ชื่อของคุณ", dept: "แผนก", remember: "จดจำฉันวันนี้ (เฉพาะโทรศัพท์ส่วนตัว)", enter: "เข้าสู่ระบบ",
-      empId: "รหัสพนักงาน", pin: "PIN (ตัวเลข 4 หลัก)", pinTitle: "เข้าสู่ระบบด้วยรหัสพนักงาน", pinSub: "ใส่รหัสพนักงานและ PIN 4 หลัก ครั้งแรกจะให้ตั้ง PIN เอง",
+      empId: "รหัสพนักงาน", pin: "PIN (ตัวเลข 4 หลัก)", pinTitle: "เข้าสู่ระบบด้วยรหัสพนักงาน", pinSub: "ใส่รหัสพนักงานและ PIN 4 หลัก ครั้งแรกให้ใส่ 0000 แล้วระบบจะให้ตั้ง PIN ใหม่",
       pinNote: "ต้องใส่ PIN ทุกครั้งที่เปิด ระบบจะบันทึกการเข้าใช้งาน (รหัส ชื่อ เวลา อุปกรณ์) ลืม PIN ติดต่อฝ่ายความปลอดภัย",
       setPinT: "ครั้งแรก กรุณาตั้ง PIN", setPinSub: "PIN ตัวเลข 4 หลัก ห้ามใช้ 0000 หรือ 1234",
       newPin: "PIN ใหม่", newPin2: "ใส่อีกครั้ง", setPinBtn: "ตั้งค่าและเข้าสู่ระบบ", back: "กลับ", chgT: "เปลี่ยน PIN", oldPin: "PIN ปัจจุบัน", chgBtn: "ยืนยัน", cancel: "ยกเลิก",
@@ -2271,8 +2271,9 @@ function loadOneDriveImage(imgElementId, fileName) {
   async function loginCall(body, keep) {
     body.device = device();
     var r = await fetch(CONFIG.loginApi, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: !!keep });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    var j = await r.json(); if (typeof j === "string") j = JSON.parse(j);
+    var txt = await r.text();
+    if (!r.ok) throw new Error("HTTP " + r.status + " " + txt.slice(0, 120));
+    var j; try { j = JSON.parse(txt); if (typeof j === "string") j = JSON.parse(j); } catch (e) { throw new Error("回應不是 JSON：" + txt.slice(0, 120)); }
     return j || {};
   }
   function logAct(note) {
@@ -2299,7 +2300,7 @@ function loadOneDriveImage(imgElementId, fileName) {
       if (j.result === "OK") return enterAs(j, id);
       if (j.result === "NEEDSET") { $("signForm").classList.add("hidden"); $("signNote").classList.add("hidden"); $("signin").classList.add("setting"); $("setPinForm").classList.remove("hidden"); $("np1").focus(); return; }
       e.textContent = resultMsg(j.result); $("pin").value = ""; $("pin").focus();
-    } catch (x) { e.textContent = tt("eNet"); }
+    } catch (x) { e.textContent = tt("eNet") + "（" + (x && x.message || x) + "）"; console.error(x); }
     finally { busy(b, false); }
   }
   $("setPinForm").addEventListener("submit", async function (ev) {
@@ -2314,7 +2315,7 @@ function loadOneDriveImage(imgElementId, fileName) {
       var j = await loginCall({ action: "setpin", empId: id, newPin: a });
       if (j.result === "SET") return enterAs(j, id);
       e.textContent = resultMsg(j.result);
-    } catch (x) { e.textContent = tt("eNet"); }
+    } catch (x) { e.textContent = tt("eNet") + "（" + (x && x.message || x) + "）"; console.error(x); }
     finally { busy(b, false); }
   });
   $("setBack").addEventListener("click", function () { $("signin").classList.remove("setting"); $("setPinForm").classList.add("hidden"); $("signForm").classList.remove("hidden"); $("signNote").classList.remove("hidden"); $("pin").value = ""; });
@@ -2332,7 +2333,7 @@ function loadOneDriveImage(imgElementId, fileName) {
       var j = await loginCall({ action: "change", empId: user.empId, pin: o, newPin: a });
       if (j.result === "CHANGED") { e.style.color = "#14532d"; e.textContent = tt("okChg"); setTimeout(function () { $("chgDlg").classList.add("hidden"); }, 1200); }
       else e.textContent = resultMsg(j.result);
-    } catch (x) { e.textContent = tt("eNet"); }
+    } catch (x) { e.textContent = tt("eNet") + "（" + (x && x.message || x) + "）"; console.error(x); }
     finally { busy(b, false); }
   });
   /* 記錄點了哪個功能 */
