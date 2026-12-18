@@ -19,6 +19,7 @@
     links: {
       fire:   "https://amyjacky1938-star.github.io/fire-check/",
       water:  "https://amyjacky1938-star.github.io/water-check/",
+      power:  "https://amyjacky1938-star.github.io/power-check/",   // 水電點檢（TB3903）
       health: "https://claude.ai/artifact/X3Dc41ccjH2VcHfgcF5q2Q",
       paper:  "https://claude.ai/artifact/B5tcRNnaer7bEhuSWWqA6o",   // 管理部：影印紙統計系統
       mail:   "https://claude.ai/artifact/MsV4qyhg33SXRRcZ6c3Ddw",   // 管理部：掛號信簽收簿
@@ -117,6 +118,7 @@
   .tile small { font-size: 13px; color: var(--muted); line-height: 1.5; }
   .tile.fire .ic { background: var(--fire-soft); color: var(--fire); }
   .tile.water .ic { background: var(--water-soft); color: var(--water); }
+  .tile.power .ic { background: #fef6dc; color: #a16207; }
   .tile.ehs .ic { background: var(--ehs-soft); color: var(--ehs); }
   .tile.items { grid-column: 1 / -1; min-height: 0; flex-direction: row; align-items: center; gap: 14px; }
   .tile.items .ic { background: #e6eef6; color: #2f4f73; flex-shrink: 0; }
@@ -456,6 +458,12 @@
         <b data-t="water">飲水機點檢</b>
         <small data-t="waterSub">月點檢、水質報告</small>
         <span class="onsite"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-t="onsite">僅限現場掃碼</span></span>
+      </a>
+      <a class="tile power" id="tPower" href="#">
+        <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
+        <b data-t="power">水電點檢</b>
+        <small data-t="powerSub">下班前水電關閉、TB3903 月報匯出</small>
+        <span class="onsite"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-t="powerTag">現場掃碼｜點此看紀錄</span></span>
       </a>
       <a class="tile ehs" id="tEhs" href="#ehs">
         <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3L12 3z"/><path d="M12 10v4M12 17h.01"/></svg></span>
@@ -2119,7 +2127,7 @@ function loadOneDriveImage(imgElementId, fileName) {
       switch: "切換使用者", fire: "消防點檢", fireSub: "滅火器、消防栓、緩降機", onsite: "僅限現場掃碼",
       dlgT: "請到現場掃描 QR Code", dlgP: "點檢必須在設備現場進行：用手機相機掃描設備上的 QR Code，就會直接開啟該設備的點檢畫面。",
       dlgS: "要查看點檢進度、歷史紀錄或點檢項目，請使用「點檢紀錄與項目」。", dlgGo: "查看點檢紀錄與項目", dlgOk: "知道了",
-      water: "飲水機點檢", waterSub: "月點檢、水質報告", ehs: "EHS 缺失通報", ehsSub: "通報、改善追蹤、審核",
+      water: "飲水機點檢", waterSub: "月點檢、水質報告", power: "水電點檢", powerSub: "下班前水電關閉、TB3903 月報匯出", powerTag: "現場掃碼｜點此看紀錄", ehs: "EHS 缺失通報", ehsSub: "通報、改善追蹤、審核",
       ehsOff: "尚未設定網址", health: "健康檢查資料中心", rec: "點檢紀錄與項目", recSub: "本月進度、歷史紀錄、點檢項目一覽", items: "點檢項目一覽", itemsSub: "消防、飲水機各設備要檢查哪些項目，可匯出給稽核",
       healthSub: "員工健檢判讀、異常追蹤與年度統計。含個人健康資料，僅限職安衛人員使用。", lockTag: "勞安室專用｜需另外登入",
       paper: "管理部｜影印紙統計系統", paperSub: "各部門影印／列印張數、費用分攤、月報與同期比較。", paperTag: "管理部專用｜需另外登入",
@@ -2128,7 +2136,7 @@ function loadOneDriveImage(imgElementId, fileName) {
       needName: "請填寫姓名", hi: "你好，"
     },
     th: {
-      title: "แพลตฟอร์มบริหาร EHS อัจฉริยะ", signTitle: "กรุณากรอกข้อมูลของคุณ", signSub: "ระบบจะใส่ชื่อของคุณให้อัตโนมัติเมื่อเข้าแต่ละระบบ",
+      title: "แพลตฟอร์มบริหาร EHS อัจฉริยะ", power: "ตรวจน้ำไฟ", powerSub: "ตรวจปิดน้ำไฟก่อนเลิกงาน", powerTag: "สแกนที่หน้างาน｜ดูประวัติ", signTitle: "กรุณากรอกข้อมูลของคุณ", signSub: "ระบบจะใส่ชื่อของคุณให้อัตโนมัติเมื่อเข้าแต่ละระบบ",
       name: "ชื่อ", namePh: "ชื่อของคุณ", dept: "แผนก", remember: "จดจำฉันวันนี้ (เฉพาะโทรศัพท์ส่วนตัว)", enter: "เข้าสู่ระบบ",
       signNote: "หน้านี้ใช้ระบุตัวตนเท่านั้น ไม่ใช่รหัสผ่าน ระบบตรวจสุขภาพต้องเข้าสู่ระบบแยกต่างหาก",
       switch: "เปลี่ยนผู้ใช้", onsite: "สแกนที่หน้างานเท่านั้น",
@@ -2172,6 +2180,8 @@ function loadOneDriveImage(imgElementId, fileName) {
   function withId(url) { return url; }
   function paintLinks() {
     $("tFire").href = "#onsite"; $("tWater").href = "#onsite";
+    if (CONFIG.links.power) $("tPower").href = CONFIG.links.power + "?view=records";
+    $("tPower").classList.toggle("hidden", !CONFIG.links.power);
     $("tHealth").href = CONFIG.links.health;
     if (CONFIG.links.paper) $("tPaper").href = CONFIG.links.paper;
     if (CONFIG.links.mail) $("tMail").href = CONFIG.links.mail;
