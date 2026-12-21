@@ -110,8 +110,12 @@
   .hello .who span { font-size: 14px; color: var(--muted); }
   .linkbtn { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 14px; cursor: pointer; flex-shrink: 0; }
 
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
-  @media (min-width: 760px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+  h3.cat { margin: 22px 2px 0; font-size: 14px; font-weight: 800; color: var(--brand); letter-spacing: .06em; display: flex; align-items: center; gap: 8px; }
+  h3.cat::before { content: ""; width: 4px; height: 15px; border-radius: 2px; background: var(--brand); }
+  .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .duo .grid { grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .grid.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .duo .grid { grid-template-columns: minmax(0, 1fr); } }
   a.tile, div.tile {
     display: flex; flex-direction: column; gap: 10px; text-decoration: none; color: var(--ink);
     background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px 16px; min-height: 150px;
@@ -487,7 +491,8 @@
       <button type="button" class="linkbtn" id="switchUser" data-t="switch">切換使用者</button></span>
     </div>
 
-    <div class="grid">
+    <h3 class="cat" data-t="catOnsite">現場點檢</h3>
+    <div class="grid g3">
       <a class="tile fire" id="tFire" href="#">
         <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3 4 4.5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-8z"/><path d="M6 21h12"/></svg></span>
         <b data-t="fire">消防點檢</b>
@@ -506,17 +511,32 @@
         <small data-t="powerSub">下班前水電關閉、TB3903 月報匯出</small>
         <span class="onsite"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-t="powerTag">現場掃碼｜點此看紀錄</span></span>
       </a>
+    </div>
+    <div class="duo">
+      <div>
+        <h3 class="cat" data-t="catReport">通報與改善</h3>
+        <div class="grid">
       <a class="tile ehs" id="tEhs" href="#ehs">
         <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3L12 3z"/><path d="M12 10v4M12 17h.01"/></svg></span>
         <b data-t="ehs">EHS 缺失通報</b>
         <small id="ehsSub" data-t="ehsSub">通報、改善追蹤、審核</small>
       </a>
+        </div>
+      </div>
+      <div>
+        <h3 class="cat" data-t="catRec">紀錄查詢</h3>
+        <div class="grid">
       <a class="tile rec" id="tRec" href="#records">
         <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg></span>
         <b data-t="rec">點檢紀錄與項目</b>
         <small data-t="recSub">本月進度、歷史紀錄、點檢項目一覽</small>
       </a>
-
+        </div>
+      </div>
+    </div>
+    <div id="catAdmin">
+    <h3 class="cat" data-t="catAdmin">管理專區</h3>
+    <div class="grid">
       <a class="tile patrol hidden" id="tPatrol" href="#" target="_blank" rel="noopener">
         <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11l2 2 4-4"/><path d="M9 17h6"/></svg></span>
         <span class="txt">
@@ -525,7 +545,6 @@
           <span class="lock"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-t="patrolTag">需另外登入</span></span>
         </span>
       </a>
-
       <a class="tile health hidden" id="tHealth" href="#" target="_blank" rel="noopener">
         <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></span>
         <span class="txt">
@@ -534,7 +553,6 @@
           <span class="lock"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-t="lockTag">勞安室專用｜需另外登入</span></span>
         </span>
       </a>
-
       <a class="tile admin hidden" id="tPaper" href="#" target="_blank" rel="noopener">
         <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/><path d="M17 12h.01"/></svg></span>
         <span class="txt">
@@ -543,7 +561,6 @@
           <span class="lock"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-t="paperTag">管理部專用｜需另外登入</span></span>
         </span>
       </a>
-
       <a class="tile admin hidden" id="tMail" href="#" target="_blank" rel="noopener">
         <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>
         <span class="txt">
@@ -552,6 +569,7 @@
           <span class="lock"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-t="paperTag">管理部專用｜需另外登入</span></span>
         </span>
       </a>
+    </div>
     </div>
     <footer id="foot"></footer>
   </section>
@@ -2165,6 +2183,7 @@ function loadOneDriveImage(imgElementId, fileName) {
       title: "兆利 EHS 智慧管理平台", signTitle: "請先填寫身分", signSub: "進入各系統時會自動帶入你的姓名。",
       name: "姓名", namePh: "例如：張小明", dept: "所屬部門", remember: "今天在這支手機記住我（個人手機才勾）", enter: "進入",
       signNote: "此入口只用來辨識身分，不是密碼鎖。健康檢查資料只有勞安室看得到，進入時還要另外登入。",
+      catOnsite: "現場點檢", catReport: "通報與改善", catRec: "紀錄查詢", catAdmin: "管理專區",
       empId: "工號", pin: "PIN（4 位數字）", pinTitle: "請用工號登入", pinSub: "輸入工號和 4 位數 PIN。第一次登入 PIN 請輸入 0000，系統會請你設定自己的 PIN。",
       pinNote: "每次開啟平台都要輸入 PIN。本平台會記錄登入與使用紀錄（工號、姓名、時間、裝置），僅供環安衛管理使用。忘記 PIN 或被鎖定請洽勞安室。",
       setPinT: "第一次登入，請設定你的 PIN", setPinSub: "請設定新的 4 位數 PIN，只有你自己知道。不能再用 0000，也不要用生日、1234 這類容易猜的數字。",
@@ -2186,6 +2205,7 @@ function loadOneDriveImage(imgElementId, fileName) {
     th: {
       title: "แพลตฟอร์มบริหาร EHS อัจฉริยะ", power: "ตรวจน้ำไฟ", powerSub: "ตรวจปิดน้ำไฟก่อนเลิกงาน", powerTag: "สแกนที่หน้างาน｜ดูประวัติ", signTitle: "กรุณากรอกข้อมูลของคุณ", signSub: "ระบบจะใส่ชื่อของคุณให้อัตโนมัติเมื่อเข้าแต่ละระบบ",
       name: "ชื่อ", namePh: "ชื่อของคุณ", dept: "แผนก", remember: "จดจำฉันวันนี้ (เฉพาะโทรศัพท์ส่วนตัว)", enter: "เข้าสู่ระบบ",
+      catOnsite: "ตรวจหน้างาน", catReport: "แจ้งปัญหาและปรับปรุง", catRec: "ดูบันทึก", catAdmin: "สำหรับผู้ดูแล",
       empId: "รหัสพนักงาน", pin: "PIN (ตัวเลข 4 หลัก)", pinTitle: "เข้าสู่ระบบด้วยรหัสพนักงาน", pinSub: "ใส่รหัสพนักงานและ PIN 4 หลัก ครั้งแรกให้ใส่ 0000 แล้วระบบจะให้ตั้ง PIN ใหม่",
       pinNote: "ต้องใส่ PIN ทุกครั้งที่เปิด ระบบจะบันทึกการเข้าใช้งาน (รหัส ชื่อ เวลา อุปกรณ์) ลืม PIN ติดต่อฝ่ายความปลอดภัย",
       setPinT: "ครั้งแรก กรุณาตั้ง PIN", setPinSub: "PIN ตัวเลข 4 หลัก ห้ามใช้ 0000 หรือ 1234",
@@ -2259,6 +2279,7 @@ function loadOneDriveImage(imgElementId, fileName) {
     var pd = CONFIG.patrolDepts || [];
     $("tPatrol").classList.toggle("hidden", !(CONFIG.links.patrol && (pd.length === 0 || pd.indexOf(u.dept) >= 0)));
     $("foot").textContent = "© " + CONFIG.company + " " + CONFIG.orgName;
+    $("catAdmin").classList.toggle("hidden", !["tPatrol", "tHealth", "tPaper", "tMail"].some(function (id) { return !$(id).classList.contains("hidden"); }));
     $("signin").classList.add("hidden"); $("home").classList.remove("hidden");
     setTimeout(function () { if (window.recPrefetch) window.recPrefetch(); }, 300);   /* 背景先讀消防資料 */
   }

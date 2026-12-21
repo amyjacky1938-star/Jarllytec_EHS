@@ -48,6 +48,10 @@ const CONFIG = {
   formCode: "TB3903 C",
   /* 幾點以後才能送出（全部區域相同）；留空 "" 代表不限制 */
   openTime: "17:00",
+  /* 管理權限：這些部門可看全部部門、匯出明細、列印 QR Code */
+  adminDepts: ["勞安室", "管理部", "集團管理處"],
+  /* 電子簽核名單（填工號）。某部門沒列＝該部門登入的人都能簽。例：{ "管理部": ["100032", "100245"] } */
+  signers: {},
   /* 系統正式啟用日：這天以前不算漏檢 */
   startDate: "2026-12-18",
   company: "兆利科技工業股份有限公司"
@@ -158,6 +162,8 @@ const CONFIG = {
   td.c-ok i.dot { background: #dcefe3; color: var(--brand); }
   td.c-bad i.dot { background: var(--bad); color: #fff; cursor: help; }
   td.c-miss i.dot { width: 6px; height: 6px; background: #f3b4ac; vertical-align: middle; }
+  .scap { margin: 6px 2px 0; font-size: 13px; color: var(--muted); }
+  .scap b { color: var(--ink); }
   .mlist { display: none; }
   .mi { display: flex; align-items: center; gap: 10px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
   .mi:last-child { border-bottom: 0; }
@@ -238,6 +244,13 @@ const CONFIG = {
   </section>
 
   <!-- ===== 紀錄與匯出 ===== -->
+  <section id="vGate" class="hidden">
+    <div class="card" style="text-align:center;padding:28px 18px">
+      <h2 style="margin:0 0 8px">請先登入平台</h2>
+      <p class="note" style="margin:0 0 16px">水電點檢紀錄需要從「兆利 EHS 智慧管理平台」用工號登入後再進入。<br>現場點檢請直接掃描區域的 QR Code，不需要登入。</p>
+      <a class="pri" id="gateLink" href="#" style="display:inline-block;text-decoration:none;padding:12px 22px;border-radius:12px">前往平台登入</a>
+    </div>
+  </section>
   <section id="vRec" class="hidden">
     <div class="card">
       <div class="bar fbar">
@@ -247,11 +260,12 @@ const CONFIG = {
         <button type="button" class="pri" id="btnLoad">重新整理</button>
       </div>
       <div class="stats">
-        <div class="stat"><b id="sAreas">-</b><span>點檢區域</span></div>
-        <div class="stat"><b id="sDone">-</b><span>已點檢</span></div>
-        <div class="stat r"><b id="sBad">-</b><span>異常</span></div>
-        <div class="stat r"><b id="sMiss">-</b><span>漏檢</span></div>
+        <div class="stat"><b id="sAreas">-</b><span id="lAreas">點檢區域</span></div>
+        <div class="stat"><b id="sDone">-</b><span id="lDone">今日已點</span></div>
+        <div class="stat r"><b id="sBad">-</b><span id="lBad">今日異常</span></div>
+        <div class="stat r"><b id="sMiss">-</b><span id="lMiss">今日未點</span></div>
       </div>
+      <p class="scap" id="sCap"></p>
       <div id="recMsg" class="msg info hidden"></div>
       <div id="mlist" class="mlist"></div>
       <div class="tw"><table class="g" id="grid"></table></div>
@@ -268,8 +282,9 @@ const CONFIG = {
         <button type="button" class="pri" id="btnPdf">下載 PDF</button>
         <button type="button" class="sec" id="btnTb">匯出 TB3903 Excel</button>
         <button type="button" class="sec" id="btnRaw">匯出明細 Excel</button>
-        <button type="button" class="sec" onclick="location.search='?view=qr'">列印各區 QR Code</button>
+        <button type="button" class="sec" id="btnQrPage" onclick="location.search='?view=qr'">列印各區 QR Code</button>
       </div>
+      <p class="note hidden" id="dlNote" style="margin-top:8px"></p>
     </div>
   </section>
 
@@ -311,7 +326,7 @@ const CONFIG = {
   function p2(n) { return String(n).padStart(2, "0"); }
   function ymd(d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
   function hm(d) { return p2(d.getHours()) + ":" + p2(d.getMinutes()); }
-  function show(id) { ["vScan", "vDone", "vBad", "vRec", "vQr"].forEach(function (v) { $(v).classList.toggle("hidden", v !== id); }); }
+  function show(id) { ["vScan", "vDone", "vBad", "vRec", "vQr", "vGate"].forEach(function (v) { $(v).classList.toggle("hidden", v !== id); }); }
   function areaBy(code) { code = String(code || "").toUpperCase(); for (var i = 0; i < CONFIG.areas.length; i++) if (CONFIG.areas[i].code.toUpperCase() === code) return CONFIG.areas[i]; return null; }
 
   async function post(url, obj) {
@@ -339,7 +354,20 @@ const CONFIG = {
   }
 
   /* ---------- 現場點檢 ---------- */
+  /* 平台登入身分（同一個分頁從平台點進來才有） */
+  function portalUser() {
+    try { var u = JSON.parse(sessionStorage.getItem("ehs_portal_user") || "null"); if (u && u.name) return u; } catch (e) {}
+    return null;
+  }
+  var ME = portalUser();
+  function isAdmin() { return !!ME && (CONFIG.adminDepts || []).indexOf(ME.dept) >= 0; }
+  function canSign(dept) {
+    if (!ME || ME.dept !== dept) return false;
+    var L3 = (CONFIG.signers || {})[dept];
+    return !L3 || !L3.length || L3.indexOf(String(ME.empId || "")) >= 0;
+  }
   function inspectorName() {
+    if (ME && ME.name) return ME.name;
     var n = "";
     try {
       n = localStorage.getItem("pc_inspector") || "";
@@ -505,8 +533,16 @@ const CONFIG = {
   function bldgOf(a) { return String(a.code).split("-")[0].toUpperCase(); }
   function areasShown() { var dp = $("fDept").value, bd = $("fBldg").value; return CONFIG.areas.filter(function (a) { return (!dp || a.dept === dp) && (!bd || bldgOf(a) === bd); }); }
   function fileTag() { return ($("fBldg").value ? "_" + $("fBldg").value : "_全部") + ($("fDept").value ? "_" + $("fDept").value : ""); }
+  function permUI() {
+    var n = $("dlNote"); if (!ME || isAdmin()) { n.classList.add("hidden"); $("btnPdf").disabled = $("btnTb").disabled = false; return; }
+    var own = $("fDept").value === ME.dept;
+    $("btnPdf").disabled = $("btnTb").disabled = !own;
+    n.textContent = "下載 PDF／TB3903 只限自己部門：請把上方「部門」選成「" + ME.dept + "」。";
+    n.classList.toggle("hidden", own);
+  }
   function render() {
-    var ym = $("mon").value, days = monthDays(ym), today = ymd(new Date()), g = $("grid"), done = 0, bad = 0, miss = 0, ml = "";
+    permUI();
+    var ym = $("mon").value, days = monthDays(ym), today = ymd(new Date()), g = $("grid"), done = 0, bad = 0, miss = 0, ml = "", tOk = 0, tBad = 0, tNo = 0;
     var html = "<thead><tr><th style='position:sticky;left:0;z-index:2'>區域</th>";
     days.forEach(function (d) { var we = d.getDay() === 0 || d.getDay() === 6, k = ymd(d); html += "<th class='" + (k === today ? "td" : we ? "we" : "") + "'><span>" + d.getDate() + "</span></th>"; });
     html += "</tr></thead><tbody>";
@@ -523,12 +559,24 @@ const CONFIG = {
         else html += "<td class='" + (we ? "c-we" : "") + "'></td>";
       });
       html += "</tr>";
-      var rt = lastOf(a.code.toUpperCase(), today), chip = rt ? (rt.res === "有異常" ? "<span class='chip x'>今日異常</span>" : "<span class='chip k'>✔ 今日 " + esc((rt.t.split(" ")[1] || "").slice(0, 5)) + "</span>") : "<span class='chip w'>今日未點</span>";
+      var rt = lastOf(a.code.toUpperCase(), today); if (rt) { if (rt.res === "有異常") tBad++; else tOk++; } else tNo++;
+      var chip = rt ? (rt.res === "有異常" ? "<span class='chip x'>今日異常</span>" : "<span class='chip k'>✔ 今日 " + esc((rt.t.split(" ")[1] || "").slice(0, 5)) + "</span>") : "<span class='chip w'>今日未點</span>";
       if (ym !== today.slice(0, 7)) chip = "";
       ml += "<div class='mi'><div class='mn'><b>" + esc(a.name) + "</b><small>" + esc(a.dept || "") + "・已點 " + (done - d0) + " 天" + (bad - b0 ? "・<em>異常 " + (bad - b0) + "</em>" : "") + (miss - m0 ? "・<em>漏檢 " + (miss - m0) + "</em>" : "") + "</small></div>" + chip + "</div>";
     });
     g.innerHTML = html + "</tbody>"; $("mlist").innerHTML = ml;
-    $("sAreas").textContent = areasShown().length; $("sDone").textContent = done; $("sBad").textContent = bad; $("sMiss").textContent = miss;
+    var nA = areasShown().length, isCur = ym === today.slice(0, 7);
+    $("sAreas").textContent = nA;
+    if (isCur) {
+      /* 本月：上排看「今天」，四格加起來剛好＝區域數 */
+      $("lDone").textContent = "今日正常"; $("lBad").textContent = "今日異常"; $("lMiss").textContent = "今日未點";
+      $("sDone").textContent = tOk; $("sBad").textContent = tBad; $("sMiss").textContent = tNo;
+      $("sCap").innerHTML = "今天 " + nA + " 區：正常 " + tOk + "＋異常 " + tBad + "＋未點 " + tNo + "。　本月累計（一區一天算一次）：已點檢 <b>" + done + "</b> 次、異常 <b>" + bad + "</b> 次、漏檢 <b>" + miss + "</b> 次。";
+    } else {
+      $("lDone").textContent = "已點檢（次）"; $("lBad").textContent = "異常（次）"; $("lMiss").textContent = "漏檢（次）";
+      $("sDone").textContent = done; $("sBad").textContent = bad; $("sMiss").textContent = miss;
+      $("sCap").textContent = "次數：一區一天算一次。例如 17 區點 20 個上班日，應點 340 次。";
+    }
   }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>'"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]; }); }
   function paintSign() {
@@ -538,18 +586,20 @@ const CONFIG = {
     var sg = signOf(dp, ym);
     if (sg) { st.className = "sok"; st.textContent = "✔ " + dp + " " + ym + " 已由 " + sg.who + " 於 " + sg.t.slice(0, 16) + " 完成電子簽核"; return; }
     if (ym >= cur) { st.textContent = dp + " " + ym + "：月份結束後才能簽核。"; return; }
+    if (!canSign(dp)) { st.textContent = dp + " " + ym + "：尚未簽核。" + (ME && ME.dept === dp ? "你不在本部門的簽核名單內。" : "請由" + dp + "主管登入後簽核。"); return; }
     st.textContent = dp + " " + ym + "：尚未簽核（共 " + areasShown().length + " 區）。請先看過上方紀錄再簽核。";
-    $("sgName").value = $("sgName").value || inspectorName(); f.classList.remove("hidden");
+    $("sgName").value = ME.name; $("sgName").readOnly = true; f.classList.remove("hidden");
   }
   async function doSign() {
-    var dp = $("fDept").value, ym = $("mon").value, who = $("sgName").value.trim(), m = $("signMsg");
+    var dp = $("fDept").value, ym = $("mon").value, who = ME ? ME.name : "", m = $("signMsg");
+    if (!canSign(dp)) return paintSign();
     m.className = "msg err";
     if (!dp) return paintSign();
     if (!who) { m.textContent = "請填寫簽核主管姓名。"; $("sgName").focus(); return; }
     if (!CONFIG.saveApi) { m.textContent = "尚未設定寫入流程。"; return; }
     var list = CONFIG.areas.filter(function (a) { return a.dept === dp; }), now = new Date();
     var rec = { "提交時間": ymd(now) + " " + hm(now) + ":" + p2(now.getSeconds()), "日期": ymd(now), "區域代碼": "SIGN-" + ym, "區域": "主管簽核", "部門": dp,
-      "結果": SIGN_RES, "異常項目": ym, "異常說明": "電子簽核 " + ym + " 水電檢查記錄表（" + list.map(function (a) { return a.name; }).join("、") + "）", "檢查人": who };
+      "結果": SIGN_RES, "異常項目": ym, "異常說明": "電子簽核：" + ME.name + "（工號 " + (ME.empId || "-") + "）" + ym + " 水電檢查記錄表（" + list.map(function (a) { return a.name; }).join("、") + "）", "檢查人": who };
     $("btnSign").disabled = true;
     try { await post(CONFIG.saveApi, rec); }
     catch (e) { $("btnSign").disabled = false; m.textContent = "簽核沒有送出（" + (e.message || e) + "），請稍後再試。"; m.classList.remove("hidden"); return; }
@@ -566,10 +616,18 @@ const CONFIG = {
     catch (e) { m.textContent = "讀不到資料（" + (e.message || e) + "）。請確認 Power Automate 讀取流程是否正常。"; m.className = "msg err"; }
     render(); paintSign();
   }
+  function gate() { $("gateLink").href = CONFIG.portal || "#"; $("langBox").classList.add("hidden"); show("vGate"); }
   function initRec() {
+    if (!ME) return gate();
     var d = new Date(); $("mon").value = d.getFullYear() + "-" + p2(d.getMonth() + 1);
     var deps = []; CONFIG.areas.forEach(function (a) { if (a.dept && deps.indexOf(a.dept) < 0) deps.push(a.dept); });
     deps.forEach(function (x) { var o = document.createElement("option"); o.value = o.textContent = x; $("fDept").appendChild(o); });
+    if (isAdmin()) { if (deps.indexOf(ME.dept) >= 0) $("fDept").value = ME.dept; }
+    else {
+      /* 一般同仁：全部區域都看得到；下載只限自己部門，不能匯出明細、不能印 QR Code */
+      if (deps.indexOf(ME.dept) >= 0) $("fDept").value = ME.dept;
+      $("btnRaw").classList.add("hidden"); $("btnQrPage").classList.add("hidden");
+    }
     $("mon").onchange = function () { render(); paintSign(); }; $("fDept").onchange = function () { render(); paintSign(); }; $("fBldg").onchange = function () { render(); paintSign(); }; $("btnLoad").onclick = loadRec;
     $("langBox").classList.add("hidden");
     show("vRec"); loadRec();
@@ -704,7 +762,7 @@ const CONFIG = {
 
   /* ---------- 進入點 ---------- */
   var code = Q.get("a"), view = Q.get("view");
-  if (code) initScan(code); else if (view === "qr") initQr(); else initRec();
+  if (code) initScan(code); else if (view === "qr") { if (isAdmin()) initQr(); else gate(); } else initRec();
   if (!code) flush();
 })();
 </script>
