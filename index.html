@@ -52,6 +52,16 @@
     padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
   }
   .hidden, [hidden] { display: none !important; }
+  .pv { position: fixed; inset: 0; z-index: 500; background: #111827; display: flex; flex-direction: column; }
+  .pv-top { display: flex; align-items: center; gap: 6px; padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px; background: #14532d; color: #fff; }
+  .pv-top b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .pv-sp { flex: 1; }
+  .pv-b { flex: none; border: 1px solid rgba(255,255,255,.4); background: rgba(255,255,255,.12); color: #fff; font: inherit; font-size: 14px; font-weight: 700; border-radius: 10px; padding: 7px 11px; cursor: pointer; min-width: 40px; }
+  .pv-x { background: #fff; color: #14532d; }
+  .pv-body { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding: 12px; text-align: center; }
+  .pv-body canvas { display: block; margin: 0 auto 12px; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.4); }
+  .pv-msg { color: #e5e7eb; margin-top: 40px; }
+  .pv-frame { width: 100%; height: 100%; border: 0; background: #fff; }
   .wrap { max-width: 992px; margin: 0 auto; padding: 0 16px 40px; }
   #signin { max-width: 480px; margin-left: auto; margin-right: auto; }
   #signin.setting > h2:first-child, #signin.setting > p.sub:first-of-type { display: none; }
@@ -2960,15 +2970,76 @@ function loadOneDriveImage(imgElementId, fileName) {
     }
     return RPT[fileName];
   }
-  window.prefetchPlans = function () { ["J1-平面圖.pdf", "J2-平面圖.pdf", "J3-平面圖.pdf"].forEach(function (f) { getRpt(f).catch(function () {}); }); };
+  window.prefetchPlans = function () { ["J1-平面圖.pdf", "J2-平面圖.pdf", "J3-平面圖.pdf"].forEach(function (f) { getRpt(f).catch(function () {}); }); setTimeout(function () { loadPdfJs().catch(function () {}); }, 800); };
+  /* ---------- PDF 直接在頁面上看（平面圖、報告），不用下載 ---------- */
+  var PDFJS_SRC = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+  var PDFJS_WORKER = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  var pdfjsP = null;
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (!pdfjsP) pdfjsP = new Promise(function (ok, no) {
+      var sc = document.createElement("script"); sc.src = PDFJS_SRC; sc.onerror = function () { pdfjsP = null; no(new Error("pdf.js")); };
+      document.head.appendChild(sc);
+      var t0 = Date.now(), iv = setInterval(function () {
+        if (window.pdfjsLib) { clearInterval(iv); try { window.pdfjsLib.GlobalWorkerOptions.workerSrc = window.PDFJS_WORKER_OVERRIDE || PDFJS_WORKER; } catch (e) {} ok(window.pdfjsLib); }
+        else if (Date.now() - t0 > 15000) { clearInterval(iv); pdfjsP = null; no(new Error("pdf.js timeout")); }
+      }, 100);
+    });
+    return pdfjsP;
+  }
+  function viewPdf(blob, name) {
+    var zoom = 1, doc = null, busy = 0;
+    var title = el("b", { text: name.replace(/\.pdf$/i, "") });
+    var bMinus = el("button", { type: "button", class: "pv-b", "aria-label": "縮小", text: "－" });
+    var bPlus = el("button", { type: "button", class: "pv-b", "aria-label": "放大", text: "＋" });
+    var bFit = el("button", { type: "button", class: "pv-b", text: "還原" });
+    var bDl = el("button", { type: "button", class: "pv-b", text: "下載" });
+    var bX = el("button", { type: "button", class: "pv-b pv-x", "aria-label": "關閉", text: "✕" });
+    var body = el("div", { class: "pv-body" }, [el("p", { class: "pv-msg", text: "載入中…" })]);
+    var ov = el("div", { class: "pv", role: "dialog", "aria-modal": "true" }, [
+      el("div", { class: "pv-top" }, [bX, title, el("span", { class: "pv-sp" }), bMinus, bPlus, bFit, bDl]), body]);
+    document.body.appendChild(ov); document.body.style.overflow = "hidden";
+    function close() { ov.remove(); document.body.style.overflow = ""; document.removeEventListener("keydown", onKey); }
+    function onKey(e) { if (e.key === "Escape") close(); }
+    document.addEventListener("keydown", onKey);
+    bX.addEventListener("click", close);
+    bDl.addEventListener("click", function () { saveBlob(blob, name); });
+    async function paintPages() {
+      if (!doc) return; var my = ++busy;
+      var w = Math.max(280, body.clientWidth - 24), dpr = Math.min(window.devicePixelRatio || 1, 2), frag = document.createDocumentFragment();
+      for (var n = 1; n <= doc.numPages; n++) {
+        var pg = await doc.getPage(n); if (my !== busy) return;
+        var base = pg.getViewport({ scale: 1 }), sc = w / base.width * zoom;
+        var px = Math.min(sc * dpr, 4096 / Math.max(base.width, base.height));   /* 手機記憶體上限 */
+        var vp = pg.getViewport({ scale: px }), cv = document.createElement("canvas");
+        cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+        cv.style.width = Math.floor(base.width * sc) + "px"; cv.style.height = Math.floor(base.height * sc) + "px";
+        await pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise; if (my !== busy) return;
+        frag.appendChild(cv);
+      }
+      body.textContent = ""; body.appendChild(frag);
+    }
+    bMinus.addEventListener("click", function () { zoom = Math.max(0.5, zoom / 1.4); paintPages(); });
+    bPlus.addEventListener("click", function () { zoom = Math.min(5, zoom * 1.4); paintPages(); });
+    bFit.addEventListener("click", function () { zoom = 1; paintPages(); });
+    loadPdfJs().then(function (lib) { return blob.arrayBuffer().then(function (buf) { return lib.getDocument({ data: buf }).promise; }); })
+      .then(function (d) { doc = d; return paintPages(); })
+      .catch(function () {
+        /* 看圖元件載不到：電腦改用瀏覽器內建的 PDF 檢視，手機改成存檔 */
+        if (isPhone()) { close(); saveBlob(blob, name); return; }
+        body.textContent = ""; body.appendChild(el("iframe", { class: "pv-frame", src: URL.createObjectURL(blob), title: name }));
+      });
+  }
   async function openReport(fileName, btn) {
-    /* 已經下載好：直接存（手機會跳出「儲存到檔案／分享」，電腦直接下載） */
-    if (RPTB[fileName]) { saveBlob(RPTB[fileName], fileName); return; }
+    var isPdf = /\.pdf$/i.test(fileName);
+    if (RPTB[fileName]) { if (isPdf) viewPdf(RPTB[fileName], fileName); else saveBlob(RPTB[fileName], fileName); return; }
+    if (isPdf) loadPdfJs().catch(function () {});
     var lb = btn.textContent; btn.disabled = true; btn.textContent = "讀取中…";
-    try { await saveBlob(await getRpt(fileName), fileName); }
+    try { var b = await getRpt(fileName); if (isPdf) viewPdf(b, fileName); else await saveBlob(b, fileName); }
     catch (e) { alert("檔案讀取失敗：請確認檔案已放在 OneDrive 專用資料夾，檔名為「" + fileName + "」。"); }
     finally { btn.disabled = false; btn.textContent = lb; }
   }
+
 
   /* ---------- 歷史紀錄 ---------- */
   function histRow(o) {
@@ -3040,6 +3111,7 @@ function loadOneDriveImage(imgElementId, fileName) {
 
   /* ---------- 存檔：手機用「分享」存到檔案，電腦直接下載 ---------- */
   function isStandalone() { return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; }
+  function isPhone() { return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); }
   function isTouch() { return !!(window.matchMedia && matchMedia("(pointer: coarse)").matches); }
   function dlBlob(blob, name) {
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
@@ -3055,7 +3127,8 @@ function loadOneDriveImage(imgElementId, fileName) {
   }
   function saveBlob(blob, name) {
     var file = null; try { file = new File([blob], name, { type: blob.type }); } catch (e) {}
-    if ((isStandalone() || isTouch()) && canShareFile(file)) return shareFile(blob, name, file);
+    /* 只有手機／平板用「分享」選單存檔；電腦（含安裝成 App、觸控筆電）一律直接下載 */
+    if (isPhone() && canShareFile(file)) return shareFile(blob, name, file);
     dlBlob(blob, name); return Promise.resolve();
   }
   /* 檔案準備好了，但手機要求「再按一次」才能開分享選單 */
