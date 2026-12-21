@@ -2949,33 +2949,25 @@ function loadOneDriveImage(imgElementId, fileName) {
     });
     box.appendChild(el("div", { class: "tbox" }, [el("table", null, [el("thead", null, [el("tr", null, ["設備編號", "樓層", "位置", "最新檢測日期", "檢驗報告"].map(function (h) { return el("th", { text: h }); }))]), tb])]));
   }
-  async function openReport(fileName, btn) {
-    if (isStandalone()) {
-      var lb = btn.textContent; btn.disabled = true; btn.textContent = "讀取中…";
-      try {
-        var r0 = await fetch(DOWNLOAD_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: fileName }) });
-        if (!r0.ok) throw new Error(r0.status);
-        var b0 = await r0.blob();
-        if (/\.pdf$/i.test(fileName) && !/pdf/.test(b0.type)) b0 = new Blob([b0], { type: "application/pdf" });
-        await saveBlob(b0, fileName);
-      } catch (e) {
-        alert("檔案讀取失敗：請確認檔案已放在 OneDrive 專用資料夾，檔名為「" + fileName + "」。");
-      } finally { btn.disabled = false; btn.textContent = lb; }
-      return;
+  /* 報告／平面圖：先在背景下載好，按下去就直接存檔，不再開新分頁 */
+  var RPT = {}, RPTB = {};
+  function getRpt(fileName) {
+    if (!RPT[fileName]) {
+      RPT[fileName] = fetch(DOWNLOAD_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: fileName }) })
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+        .then(function (b) { if (/\.pdf$/i.test(fileName) && !/pdf/.test(b.type)) b = new Blob([b], { type: "application/pdf" }); RPTB[fileName] = b; return b; })
+        .catch(function (e) { delete RPT[fileName]; throw e; });
     }
-    var label = btn.textContent, win = null;
-    try { win = window.open("", "_blank"); if (win) win.document.write("<p style=\"font:16px sans-serif;padding:24px\">檔案讀取中…</p>"); } catch (e) { win = null; }
-    btn.disabled = true; btn.textContent = "讀取中…";
-    try {
-      var res = await fetch(DOWNLOAD_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: fileName }) });
-      if (!res.ok) throw new Error(res.status);
-      var url = URL.createObjectURL(await res.blob());
-      if (win && !win.closed) win.location.href = url;
-      else { var a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove(); }
-    } catch (e) {
-      if (win && !win.closed) win.close();
-      alert("檔案讀取失敗：請確認檔案已放在 OneDrive 專用資料夾，檔名為「" + fileName + "」。");
-    } finally { btn.disabled = false; btn.textContent = label; }
+    return RPT[fileName];
+  }
+  window.prefetchPlans = function () { ["J1-平面圖.pdf", "J2-平面圖.pdf", "J3-平面圖.pdf"].forEach(function (f) { getRpt(f).catch(function () {}); }); };
+  async function openReport(fileName, btn) {
+    /* 已經下載好：直接存（手機會跳出「儲存到檔案／分享」，電腦直接下載） */
+    if (RPTB[fileName]) { saveBlob(RPTB[fileName], fileName); return; }
+    var lb = btn.textContent; btn.disabled = true; btn.textContent = "讀取中…";
+    try { await saveBlob(await getRpt(fileName), fileName); }
+    catch (e) { alert("檔案讀取失敗：請確認檔案已放在 OneDrive 專用資料夾，檔名為「" + fileName + "」。"); }
+    finally { btn.disabled = false; btn.textContent = lb; }
   }
 
   /* ---------- 歷史紀錄 ---------- */
@@ -3590,6 +3582,7 @@ function loadOneDriveImage(imgElementId, fileName) {
     if (view) S.view = view; else if (S.view === "items") S.view = "month";
     $("portalRoot").classList.add("hidden"); $("recRoot").classList.remove("hidden"); window.scrollTo(0, 0); paint();
     loadXlsx().catch(function () {});
+    if (window.prefetchPlans) window.prefetchPlans();
   };
   $("recBack").addEventListener("click", function () { $("recRoot").classList.add("hidden"); $("portalRoot").classList.remove("hidden"); window.scrollTo(0, 0); });
   $("rtFire").addEventListener("click", function () { S.sys = "fire"; paint(); });
