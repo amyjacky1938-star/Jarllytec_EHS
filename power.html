@@ -98,7 +98,7 @@ const CONFIG = {
   .area b { display: block; font-size: 20px; }
   .area span { color: var(--muted); font-size: 14px; }
   label.f { display: block; font-weight: 700; font-size: 14px; margin: 0 0 6px; color: #36423c; }
-  input[type=text], input[type=month], select, textarea { width: 100%; border: 1px solid #c4cfc8; border-radius: 12px; padding: 0 12px; height: 48px; font: inherit; font-size: 16px; background: #fafcfb; color: var(--ink); }
+  input[type=text], input[type=month], input[type=date], select, textarea { width: 100%; border: 1px solid #c4cfc8; border-radius: 12px; padding: 0 12px; height: 48px; font: inherit; font-size: 16px; background: #fafcfb; color: var(--ink); }
   textarea { height: 84px; padding: 10px 12px; resize: vertical; }
   .big { width: 100%; border: 0; border-radius: 16px; font: inherit; font-weight: 800; cursor: pointer; }
   .ok { background: var(--brand); color: #fff; height: 74px; font-size: 21px; margin-top: 16px; }
@@ -186,6 +186,10 @@ const CONFIG = {
   .chip.k { background: var(--soft); color: var(--brand); } .chip.x { background: var(--bad-soft); color: var(--bad); } .chip.w { background: #f1f5f9; color: #64748b; }
   @media (max-width: 700px) { .mlist { display: block; } .tw, .legend { display: none; } .stat b { font-size: 22px; } .stat span { font-size: 12px; } }
   td.c-we { background: #fafbfa; }
+  #rsAreas input { accent-color: var(--brand); }
+  #rsAreas label.on { border-color: var(--brand); background: var(--soft); }
+  #rsAreas { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  td.c-rest { background: #f1f5f9; color: #64748b; font-size: 12px; font-weight: 700; }
   .legend { font-size: 12px; color: var(--muted); margin-top: 8px; }
   .qrs { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; margin-top: 14px; }
   .qr { background: #fff; border: 2px solid var(--brand); border-radius: 16px; padding: 14px; text-align: center; break-inside: avoid; }
@@ -280,7 +284,7 @@ const CONFIG = {
       <div id="recMsg" class="msg info hidden"></div>
       <div id="mlist" class="mlist"></div>
       <div class="tw"><table class="g" id="grid"></table></div>
-      <div class="legend"><b style="color:var(--brand)">✓</b> 已點檢　<b style="color:var(--bad)">✕</b> 有異常（滑鼠移上可看項目）　<span style="color:#f3b4ac">●</span> 平日未點檢　淡灰＝週末。同一天多次送出以最後一次為準。「下載 PDF」會開啟列印畫面，目的地選「另存為 PDF」，一區一頁；主管完成電子簽核後，簽核人與日期會自動印在頁尾。</div>
+      <div class="legend"><b style="color:var(--brand)">✓</b> 已點檢　<b style="color:var(--bad)">✕</b> 有異常（滑鼠移上可看項目）　<span style="color:#f3b4ac">●</span> 平日未點檢　<b style="color:#64748b">休</b> 排休　淡灰＝週末。同一天多次送出以最後一次為準。「下載 PDF」會開啟列印畫面，目的地選「另存為 PDF」，一區一頁；主管完成電子簽核後，簽核人與日期會自動印在頁尾。</div>
       <div id="signBox" class="signbox">
         <div class="sbh"><b>單位主管電子簽核</b><span id="signState"></span></div>
         <div id="signForm" class="bar hidden">
@@ -293,9 +297,24 @@ const CONFIG = {
         <button type="button" class="pri" id="btnPdf">下載 PDF</button>
         <button type="button" class="sec" id="btnTb">匯出 TB3903 Excel</button>
         <button type="button" class="sec" id="btnRaw">匯出明細 Excel</button>
+        <button type="button" class="sec" id="btnRestOpen">排休登記</button>
         <button type="button" class="sec" id="btnQrPage" onclick="location.search='?view=qr'">列印各區 QR Code</button>
       </div>
       <p class="note hidden" id="dlNote" style="margin-top:8px"></p>
+      <div id="restBox" class="signbox hidden">
+        <div class="sbh"><b>排休／停工登記</b><span>登記後那天不算漏檢，報表顯示「休」。可事先登記，也可事後補登；每筆都會記錄登記人。</span></div>
+        <div class="bar" style="margin-top:10px;align-items:flex-start">
+          <div><label class="f" for="rsDate">日期</label><input type="date" id="rsDate"></div>
+          <div style="flex:2 1 260px"><label class="f">區域</label><div class="items" id="rsAreas"></div></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          <button type="button" class="pri" id="btnRest">登記排休</button>
+          <button type="button" class="sec" id="btnUnrest">取消排休</button>
+          <button type="button" class="sec" id="btnRestAll">全選</button>
+        </div>
+        <div id="restMsg" class="msg hidden"></div>
+        <div id="restList" class="note" style="margin-top:8px"></div>
+      </div>
     </div>
   </section>
 
@@ -493,7 +512,10 @@ const CONFIG = {
   $("homeLink").href = CONFIG.portal || "#";
 
   /* ---------- 紀錄 ---------- */
-  var ROWS = [], SIGNS = {}, SIGN_RES = "主管簽核";
+  var ROWS = [], SIGNS = {}, SIGN_RES = "主管簽核", RESTS = {}, REST_RES = "排休", UNREST_RES = "取消排休";
+  /* 排休：同一區同一天以最後一次登記為準（排休／取消排休） */
+  function restOf(code, d) { var x = RESTS[String(code).toUpperCase() + "|" + d]; return x && x.on ? x : null; }
+  function setRest(code, d, on, who, t) { var k = String(code).toUpperCase() + "|" + d, x = RESTS[k]; if (!x || t >= x.t) RESTS[k] = { on: on, who: who, t: t }; }
   function signOf(dept, ym) { return SIGNS[dept + "|" + ym] || null; }
   function pick(o, keys) { for (var i = 0; i < keys.length; i++) { var v = o[keys[i]]; if (v != null && String(v).trim() !== "") return String(v).trim(); } return ""; }
   function normDate(v) {
@@ -534,6 +556,7 @@ const CONFIG = {
   function splitRows(data) {
     var all = normRows(data), out = [];
     all.forEach(function (r) { r.desc = r.sd.desc; r.na = r.sd.na; delete r.sd; if (r.res === SET_RES) addCfg(r.code, r.t, r.d, splitItems(r.items), r.who);
+      else if (r.res === REST_RES || r.res === UNREST_RES) setRest(r.code, r.d, r.res === REST_RES, r.who, r.t);
       else if (r.res === SIGN_RES) { var k = r.dept + "|" + String(r.items).trim().slice(0, 7); if (!SIGNS[k] || r.t < SIGNS[k].t) SIGNS[k] = { who: r.who, t: r.t, d: r.d }; }
       else out.push(r); });
     return out;
@@ -553,11 +576,11 @@ const CONFIG = {
   }
   function render() {
     permUI();
-    var ym = $("mon").value, days = monthDays(ym), today = ymd(new Date()), g = $("grid"), done = 0, bad = 0, miss = 0, ml = "", tOk = 0, tBad = 0, tNo = 0;
+    var ym = $("mon").value, days = monthDays(ym), today = ymd(new Date()), g = $("grid"), done = 0, bad = 0, miss = 0, ml = "", tOk = 0, tBad = 0, tNo = 0, tRest = 0;
     var html = "<thead><tr><th style='position:sticky;left:0;z-index:2'>區域</th>";
     days.forEach(function (d) { var we = d.getDay() === 0 || d.getDay() === 6, k = ymd(d); html += "<th class='" + (k === today ? "td" : we ? "we" : "") + "'><span>" + d.getDate() + "</span></th>"; });
     html += "</tr></thead><tbody>";
-    var lastB = "";
+    var lastB = "", chip0 = "";
     areasShown().forEach(function (a) {
       var d0 = done, b0 = bad, m0 = miss, bd = bldgOf(a);
       if (bd !== lastB) { lastB = bd; html += "<tr class='bd'><td class='nm' style='background:#f6f8f7'>" + esc(bd === "KD" ? "KD（新莊）" : bd) + "</td><td colspan='" + days.length + "'></td></tr>"; }
@@ -566,12 +589,15 @@ const CONFIG = {
         var k = ymd(d), r = lastOf(a.code.toUpperCase(), k), we = d.getDay() === 0 || d.getDay() === 6;
         if (r && r.res === "有異常") { bad++; done++; html += "<td class='c-bad' title='" + esc(r.items + (r.desc ? "｜" + r.desc : "") + "｜" + r.who) + "'><i class='dot'>✕</i></td>"; }
         else if (r) { done++; html += "<td class='c-ok' title='" + esc(r.who + " " + r.t) + "'><i class='dot'>✓</i></td>"; }
+        else if (restOf(a.code, k)) { var rs = restOf(a.code, k); html += "<td class='c-rest' title='" + esc("排休（" + rs.who + " 登記）") + "'>休</td>"; }
         else if (!we && k < today && k >= (CONFIG.startDate || "")) { miss++; html += "<td class='c-miss' title='未點檢'><i class='dot'></i></td>"; }
         else html += "<td class='" + (we ? "c-we" : "") + "'></td>";
       });
       html += "</tr>";
-      var rt = lastOf(a.code.toUpperCase(), today); if (rt) { if (rt.res === "有異常") tBad++; else tOk++; } else tNo++;
+      var rt = lastOf(a.code.toUpperCase(), today); if (rt) { if (rt.res === "有異常") tBad++; else tOk++; } else if (restOf(a.code, today)) tRest++; else tNo++;
+      if (!rt && restOf(a.code, today)) chip0 = "<span class='chip w'>今日排休</span>"; else chip0 = "";
       var chip = rt ? (rt.res === "有異常" ? "<span class='chip x'>今日異常</span>" : "<span class='chip k'>✔ 今日 " + esc((rt.t.split(" ")[1] || "").slice(0, 5)) + "</span>") : "<span class='chip w'>今日未點</span>";
+      if (chip0) chip = chip0;
       if (ym !== today.slice(0, 7)) chip = "";
       ml += "<div class='mi'><div class='mn'><b>" + esc(a.name) + "</b><small>" + esc(a.dept || "") + "・已點 " + (done - d0) + " 天" + (bad - b0 ? "・<em>異常 " + (bad - b0) + "</em>" : "") + (miss - m0 ? "・<em>漏檢 " + (miss - m0) + "</em>" : "") + "</small></div>" + chip + "</div>";
     });
@@ -582,7 +608,8 @@ const CONFIG = {
       /* 本月：上排看「今天」，四格加起來剛好＝區域數 */
       $("lDone").textContent = "今日正常"; $("lBad").textContent = "今日異常"; $("lMiss").textContent = "今日未點";
       $("sDone").textContent = tOk; $("sBad").textContent = tBad; $("sMiss").textContent = tNo;
-      $("sCap").innerHTML = "今天 " + nA + " 區：正常 " + tOk + "＋異常 " + tBad + "＋未點 " + tNo + "。　本月累計（一區一天算一次）：已點檢 <b>" + done + "</b> 次、異常 <b>" + bad + "</b> 次、漏檢 <b>" + miss + "</b> 次。";
+      $("sAreas").textContent = nA - tRest;
+      $("sCap").innerHTML = "今天 " + (nA - tRest) + " 區要點" + (tRest ? "（另有 " + tRest + " 區排休）" : "") + "：正常 " + tOk + "＋異常 " + tBad + "＋未點 " + tNo + "。　本月累計（一區一天算一次）：已點檢 <b>" + done + "</b> 次、異常 <b>" + bad + "</b> 次、漏檢 <b>" + miss + "</b> 次。";
     } else {
       $("lDone").textContent = "已點檢（次）"; $("lBad").textContent = "異常（次）"; $("lMiss").textContent = "漏檢（次）";
       $("sDone").textContent = done; $("sBad").textContent = bad; $("sMiss").textContent = miss;
@@ -619,6 +646,53 @@ const CONFIG = {
     paintSign();
   }
   $("btnSign").onclick = doSign;
+  function restAreas() { return CONFIG.areas.filter(function (a) { return isAdmin() || (ME && a.dept === ME.dept); }); }
+  function paintRestList() {
+    var ym = $("mon").value, out = [];
+    Object.keys(RESTS).forEach(function (k) {
+      var x = RESTS[k]; if (!x.on) return; var p = k.split("|"); if (p[1].slice(0, 7) !== ym) return;
+      var a = CONFIG.areas.filter(function (z) { return z.code.toUpperCase() === p[0]; })[0];
+      if (a && restAreas().indexOf(a) >= 0) out.push(p[1].slice(5) + " " + a.name + "（" + x.who + "）");
+    });
+    out.sort();
+    $("restList").textContent = out.length ? "本月已登記排休：" + out.join("、") : "本月尚無排休登記。";
+  }
+  function openRest() {
+    var box = $("rsAreas"), list = restAreas(); box.textContent = "";
+    if (!list.length) { box.textContent = "你的部門沒有負責的點檢區域。"; }
+    list.forEach(function (a) {
+      var lb = document.createElement("label"), cb = document.createElement("input"); cb.type = "checkbox"; cb.value = a.code;
+      cb.onchange = function () { lb.className = cb.checked ? "on" : ""; };
+      lb.appendChild(cb); lb.appendChild(document.createTextNode(" " + a.name)); box.appendChild(lb);
+    });
+    if (!$("rsDate").value) $("rsDate").value = ymd(new Date());
+    $("restMsg").classList.add("hidden"); paintRestList();
+    $("restBox").classList.remove("hidden"); $("restBox").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  async function doRest(on) {
+    var d = $("rsDate").value, m = $("restMsg"), codes = Array.prototype.slice.call(document.querySelectorAll("#rsAreas input:checked")).map(function (c) { return c.value; });
+    m.className = "msg err";
+    if (!ME) { m.textContent = "請先從平台登入。"; return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { m.textContent = "請選擇日期。"; return; }
+    if (!codes.length) { m.textContent = "請勾選至少一個區域。"; return; }
+    var now = new Date(), t = ymd(now) + " " + hm(now) + ":" + p2(now.getSeconds());
+    $("btnRest").disabled = $("btnUnrest").disabled = true;
+    try {
+      for (var i = 0; i < codes.length; i++) {
+        var a = CONFIG.areas.filter(function (z) { return z.code === codes[i]; })[0];
+        await post(CONFIG.saveApi, { "提交時間": t, "日期": d, "區域代碼": a.code, "區域": a.name, "部門": a.dept || "",
+          "結果": on ? REST_RES : UNREST_RES, "異常項目": "", "異常說明": (on ? "排休登記：" : "取消排休：") + ME.name + "（工號 " + (ME.empId || "-") + "）於 " + t, "檢查人": ME.name });
+        setRest(a.code, d, on, ME.name, t);
+      }
+      m.className = "msg info"; m.textContent = (on ? "已登記排休：" : "已取消排休：") + d + "，共 " + codes.length + " 區。";
+    } catch (e) { m.textContent = "沒有送出（" + (e.message || e) + "），請稍後再試。"; }
+    m.classList.remove("hidden"); $("btnRest").disabled = $("btnUnrest").disabled = false;
+    render(); paintRestList();
+  }
+  $("btnRestOpen").onclick = function () { $("restBox").classList.contains("hidden") ? openRest() : $("restBox").classList.add("hidden"); };
+  $("btnRest").onclick = function () { doRest(true); };
+  $("btnUnrest").onclick = function () { doRest(false); };
+  $("btnRestAll").onclick = function () { var cs = document.querySelectorAll("#rsAreas input"), all = Array.prototype.every.call(cs, function (c) { return c.checked; }); Array.prototype.forEach.call(cs, function (c) { c.checked = !all; c.onchange(); }); };
   async function loadRec() {
     var m = $("recMsg");
     if (!CONFIG.readApi) { m.textContent = "尚未設定讀取流程（CONFIG.readApi），目前只顯示空白表格。"; m.className = "msg warn"; render(); return; }
@@ -659,17 +733,19 @@ const CONFIG = {
       if (!d) { out.push({ date: "／", cells: items.map(function () { return ""; }), who: "", time: "", note: "", blank: true }); continue; }
       var k = ymd(d), r = lastOf(a.code.toUpperCase(), k), we = d.getDay() === 0 || d.getDay() === 6, past = k < today && k >= (CONFIG.startDate || "");
       if (!we && past) st.need++;
+      var rest = !r && restOf(a.code, k);
+      if (rest) past = false;
       if (r) { st.done++; if (r.res === "有異常") st.bad++; } else if (!we && past) st.miss++;
       out.push({ date: (d.getMonth() + 1) + "/" + d.getDate(), we: we,
         cells: items.map(function (it) { return !r ? "" : r.na.indexOf(it) >= 0 ? "—" : (r.res === "有異常" && splitItems(r.items).indexOf(it) >= 0 ? "✕" : "✔"); }),
         who: r ? r.who : "", time: r ? (r.t.split(" ")[1] || "").slice(0, 5) : "",
         note: r ? ((r.res === "有異常" ? "異常：" + r.items + (r.desc ? "；" + r.desc : "") : "") +
-                   earlierOf(a.code.toUpperCase(), k, r).map(function (e) { return "（另 " + e.who + " " + (e.t.split(" ")[1] || "").slice(0, 5) + " 填報" + (e.res === "有異常" ? "異常" : "正常") + "）"; }).join("")) : (!we && past ? "未點檢" : "") });
+                   earlierOf(a.code.toUpperCase(), k, r).map(function (e) { return "（另 " + e.who + " " + (e.t.split(" ")[1] || "").slice(0, 5) + " 填報" + (e.res === "有異常" ? "異常" : "正常") + "）"; }).join("")) : rest ? "排休（" + rest.who + " 登記）" : (!we && past ? "未點檢" : "") });
     }
     return { rows: out, st: st };
   }
   var NOTES = ["一.辦公室(工廠)共用之電器設備，該單位最後一人下班時應逐項檢查，確認水電均關閉後，掃描現場QR Code填報。",
-               "二.✔＝正常(已關閉)，✕＝異常(說明見備註)，—＝本區沒有此項目，空白＝當日未填報(假日免填)。同日多次填報以最後一次為準。"];
+               "二.✔＝正常(已關閉)，✕＝異常(說明見備註)，—＝本區沒有此項目，空白＝當日未填報(假日及排休免填，排休於備註註明)。同日多次填報以最後一次為準。"];
   function tb3903Sheet(a, ym) {
     var X = window.XLSX, items = CONFIG.items, nc = items.length + 4, M = monthRows(a, ym);
     var aoa = [[CONFIG.company], ["水電檢查記錄表"], ["單位：" + a.name + (a.dept ? "（" + a.dept + "）" : "")], ["日期"].concat(items, ["檢查人", "時間", "備註"])];
@@ -722,10 +798,10 @@ const CONFIG = {
     w.document.write("<!DOCTYPE html><html lang='zh-Hant'><head><meta charset='UTF-8'><title>TB3903_水電檢查記錄表_" + ym + fileTag() + "</title><style>" +
       "@page{size:A4 landscape;margin:0}*{box-sizing:border-box}body{margin:0;font-family:'標楷體','DFKai-SB','Microsoft JhengHei',sans-serif;color:#000}" +
       ".pg{page-break-after:always;padding:9mm 10mm 6mm;height:210mm;overflow:hidden}.pg:last-child{page-break-after:auto}.ph{display:flex;align-items:center;gap:10px;border-bottom:2px solid #14532d;padding-bottom:4px}" +
-      ".ph img{height:9mm}.ph b{font-size:18pt;display:block}.ph span{font-size:9pt;color:#444}.pm{margin-left:auto;font-size:12pt;font-weight:bold}.pu{font-size:11pt;margin:4px 0}" +
+      ".ph img{height:9mm}.ph b{font-size:18pt;display:block;font-weight:normal}.ph span{font-size:9pt;color:#444}.pm{margin-left:auto;font-size:12pt;font-weight:normal}.pu{font-size:11pt;margin:4px 0}.pu b{font-weight:normal}" +
       ".pt{width:100%;border-collapse:collapse;font-size:8.5pt;table-layout:fixed}.pt th,.pt td{border:1px solid #333;text-align:center;height:4.05mm;padding:0 2px;overflow:hidden;white-space:nowrap}" +
-      ".pt th{background:#e7eee9;height:6mm}.pt th:first-child{width:10mm}.pt th.nt{width:58mm}.pt td.nt{text-align:left;font-size:7.5pt}" +
-      ".pt td.ok{color:#14532d;font-weight:bold}.pt td.x{color:#c00000;font-weight:bold}.pt td.na{background:#f1f5f9;color:#94a3b8}.pt tr.we td{background:#fafafa}" +
+      ".pt th{background:#e7eee9;height:6mm;font-weight:normal}.pt th:first-child{width:10mm}.pt th.nt{width:58mm}.pt td.nt{text-align:left;font-size:7.5pt}" +
+      ".pt td.ok{color:#14532d}.pt td.x{color:#c00000}.pt td.na{background:#f1f5f9;color:#94a3b8}.pt tr.we td{background:#fafafa}" +
       ".pn{font-size:7.5pt;margin-top:3px;line-height:1.45}.ps{display:flex;align-items:flex-end;gap:12px;margin-top:4px;font-size:10pt}.sg{display:flex;align-items:flex-end;gap:4px;margin-left:auto}" +
       ".sg i{display:inline-block;width:40mm;border-bottom:1px solid #000;height:7mm;font-style:normal;text-align:center;font-size:11pt;line-height:7mm;white-space:nowrap}.sg i.s{width:22mm}.sg span{margin-left:8px}.cd{font-size:9pt}" +
       "@media screen{body{background:#eee}.pg{background:#fff;width:281mm;margin:10px auto;box-shadow:0 2px 8px rgba(0,0,0,.2)}}</style></head><body>" + printHtml(list, ym) +
