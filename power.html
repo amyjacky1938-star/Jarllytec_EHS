@@ -101,7 +101,7 @@ const CONFIG = {
   .area b { display: block; font-size: 20px; }
   .area span { color: var(--muted); font-size: 14px; }
   label.f { display: block; font-weight: 700; font-size: 14px; margin: 0 0 6px; color: #36423c; }
-  input[type=text], input[type=month], input[type=date], select, textarea { width: 100%; border: 1px solid #c4cfc8; border-radius: 12px; padding: 0 12px; height: 48px; font: inherit; font-size: 16px; background: #fafcfb; color: var(--ink); }
+  input[type=text], input[type=month], input[type=date], input[type=time], select, textarea { width: 100%; border: 1px solid #c4cfc8; border-radius: 12px; padding: 0 12px; height: 48px; font: inherit; font-size: 16px; background: #fafcfb; color: var(--ink); }
   textarea { height: 84px; padding: 10px 12px; resize: vertical; }
   .big { width: 100%; border: 0; border-radius: 16px; font: inherit; font-weight: 800; cursor: pointer; }
   .ok { background: var(--brand); color: #fff; height: 74px; font-size: 21px; margin-top: 16px; }
@@ -189,6 +189,8 @@ const CONFIG = {
   .chip.k { background: var(--soft); color: var(--brand); } .chip.x { background: var(--bad-soft); color: var(--bad); } .chip.w { background: #f1f5f9; color: #64748b; }
   @media (max-width: 700px) { .mlist { display: block; } .tw, .legend { display: none; } .stat b { font-size: 22px; } .stat span { font-size: 12px; } }
   td.c-we { background: #fafbfa; }
+  label.check { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 6px 0 0; }
+  label.check input { width: 18px; height: 18px; accent-color: var(--brand); }
   .bkitems { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
   .bkitems label { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-weight: 700; }
   .bkitems select { width: auto; height: 36px; padding: 0 8px; }
@@ -310,11 +312,18 @@ const CONFIG = {
       </div>
       <p class="note hidden" id="dlNote" style="margin-top:8px"></p>
       <div id="backBox" class="signbox hidden">
-        <div class="sbh"><b>補登過往紀錄</b><span>限勞安室、管理部、集團管理處。依紙本紀錄補登；報表時間欄顯示「※」，補登人與原因保存在系統紀錄。</span></div>
+        <div class="sbh"><b>補登過往紀錄</b><span>限勞安室、管理部、集團管理處。依紙本紀錄補登；補登人與原因保存在系統紀錄。</span></div>
         <div class="bar" style="margin-top:10px;align-items:flex-start">
           <div><label class="f" for="bkArea">區域</label><select id="bkArea"></select></div>
-          <div><label class="f" for="bkDate">日期</label><input type="date" id="bkDate"></div>
-          <div><label class="f" for="bkWho">原檢查人</label><input type="text" id="bkWho" placeholder="當天實際點檢的人"></div>
+          <div><label class="f" for="bkDate">日期（起）</label><input type="date" id="bkDate"></div>
+          <div><label class="f" for="bkTo">日期（迄）</label><input type="date" id="bkTo"></div>
+        </div>
+        <div class="bar" style="margin-top:8px;align-items:flex-start">
+          <div><label class="f" for="bkWho">原檢查人</label><input type="text" id="bkWho" placeholder="紙本上的檢查人"></div>
+          <div><label class="f" for="bkTime">原點檢時間（依紙本）</label><input type="time" id="bkTime"><p class="note" id="bkTimeNote" style="margin:4px 0 0">只補一天時可填。請填紙本上記錄的時間；紙本沒寫時間就留空，報表時間欄空白。</p></div>
+          <div style="flex:1 1 220px"><label class="f">選項</label>
+            <label class="check"><input type="checkbox" id="bkSkipWe" checked> 略過週六、週日</label>
+            <label class="check"><input type="checkbox" id="bkSkipHas" checked> 已有紀錄或排休的日子不補</label></div>
         </div>
         <label class="f" style="margin-top:8px">各項結果</label>
         <div class="bkitems" id="bkItems"></div>
@@ -451,8 +460,9 @@ const CONFIG = {
   function splitDesc(desc, naCol) {
     var d = String(desc || ""), na = String(naCol || ""), k = d.indexOf(NA_TAG), back = "";
     if (k >= 0) { na = na || d.slice(k + NA_TAG.length); d = d.slice(0, k).replace(/[｜|]\s*$/, ""); }
-    var m = d.match(BACK_RE); if (m) { back = m[1]; d = d.slice(m[0].length); }
-    return { desc: d.trim(), na: splitItems(na), back: back };
+    var m = d.match(BACK_RE), bt = "";
+    if (m) { back = m[1]; d = d.slice(m[0].length); var mt = back.match(/原點檢時間\s*(\d{1,2}:\d{2})/); if (mt) bt = mt[1]; }
+    return { desc: d.trim(), na: splitItems(na), back: back, bt: bt };
   }
   function addCfg(code, t, d, items, who) {
     code = String(code).toUpperCase(); var L2 = CFGS[code] || (CFGS[code] = []);
@@ -590,7 +600,7 @@ const CONFIG = {
   }
   function splitRows(data) {
     var all = normRows(data), out = [];
-    all.forEach(function (r) { r.desc = r.sd.desc; r.na = r.sd.na; r.back = r.sd.back; delete r.sd; if (r.res === SET_RES) addCfg(r.code, r.t, r.d, splitItems(r.items), r.who);
+    all.forEach(function (r) { r.desc = r.sd.desc; r.na = r.sd.na; r.back = r.sd.back; r.bt = r.sd.bt; delete r.sd; if (r.res === SET_RES) addCfg(r.code, r.t, r.d, splitItems(r.items), r.who);
       else if (r.res === REST_RES || r.res === UNREST_RES) setRest(r.code, r.d, r.res === REST_RES, r.who, r.t);
       else if (r.res === SIGN_RES) { var k = r.dept + "|" + String(r.items).trim().slice(0, 7); if (!SIGNS[k] || r.t < SIGNS[k].t) SIGNS[k] = { who: r.who, t: r.t, d: r.d }; }
       else out.push(r); });
@@ -701,27 +711,45 @@ const CONFIG = {
   async function doBack() {
     var m = $("backMsg"); m.className = "msg err"; m.classList.remove("hidden");
     if (!isAdmin()) { m.textContent = "只有勞安室、管理部、集團管理處可以補登。"; return; }
-    var a = CONFIG.areas.filter(function (z) { return z.code === $("bkArea").value; })[0], d = $("bkDate").value, who = $("bkWho").value.trim(), why = $("bkWhy").value.trim(), ab = $("bkAb").value.trim();
+    var a = CONFIG.areas.filter(function (z) { return z.code === $("bkArea").value; })[0], d1 = $("bkDate").value, d2 = $("bkTo").value || d1, who = $("bkWho").value.trim(), why = $("bkWhy").value.trim(), ab = $("bkAb").value.trim(), tm = $("bkTime").value;
+    var today0 = ymd(new Date());
     if (!a) { m.textContent = "請選擇區域。"; return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > ymd(new Date())) { m.textContent = "請選擇今天以前的日期。"; return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d1) || !/^\d{4}-\d{2}-\d{2}$/.test(d2) || d2 < d1) { m.textContent = "請選擇正確的日期區間。"; return; }
+    if (d2 > today0) { m.textContent = "不能補登未來的日期。"; return; }
+    if (d1 !== d2 && tm) { m.textContent = "補一段期間時不能填時間（每天時間不同）。請清空時間，或一天一天補。"; return; }
+    var dates = [], cur0 = new Date(d1 + "T00:00:00"), end0 = new Date(d2 + "T00:00:00");
+    for (; cur0 <= end0; cur0.setDate(cur0.getDate() + 1)) {
+      var k0 = ymd(cur0), w0 = cur0.getDay();
+      if ($("bkSkipWe").checked && (w0 === 0 || w0 === 6)) continue;
+      if ($("bkSkipHas").checked && d1 !== d2 && (lastOf(a.code.toUpperCase(), k0) || restOf(a.code, k0))) continue;
+      dates.push(k0);
+    }
+    if (dates.length > 62) { m.textContent = "一次最多補 62 天。"; return; }
+    if (!dates.length) { m.textContent = "這段期間沒有需要補登的日子（已略過週末、已有紀錄或排休的日子）。"; return; }
+    var d = dates[0];
     if (!who) { m.textContent = "請填寫原檢查人。"; return; }
     if (!why) { m.textContent = "請填寫補登原因。"; return; }
     var st = {}; Array.prototype.forEach.call(document.querySelectorAll("#bkItems select"), function (se) { st[se.dataset.item] = se.value; });
     var bad = CONFIG.items.filter(function (i) { return st[i] === "bad"; }), naL = CONFIG.items.filter(function (i) { return st[i] === "na"; });
     if (naL.length === CONFIG.items.length) { m.textContent = "不能全部都選「沒有」。"; return; }
     if (bad.length && !ab) { m.textContent = "有異常項目，請填寫異常說明。"; return; }
-    if (lastOf(a.code.toUpperCase(), d) && !$("btnBack").dataset.confirm) { m.className = "msg warn"; m.textContent = d + " " + a.name + " 已經有紀錄了。補登會以這次為準（原紀錄仍保留在 Excel）。確定要補登，請再按一次「送出補登」。"; $("btnBack").dataset.confirm = "1"; return; }
+    if (dates.length === 1 && lastOf(a.code.toUpperCase(), d) && !$("btnBack").dataset.confirm) { m.className = "msg warn"; m.textContent = d + " " + a.name + " 已經有紀錄了。補登會以這次為準（原紀錄仍保留在 Excel）。確定要補登，請再按一次「送出補登」。"; $("btnBack").dataset.confirm = "1"; return; }
     delete $("btnBack").dataset.confirm;
     var now = new Date(), t = ymd(now) + " " + hm(now) + ":" + p2(now.getSeconds());
-    var tag = "【補登：" + ME.name + " " + t.slice(5, 16) + "；" + why + "】";
-    var rec = { "提交時間": d + " 23:59:" + p2(now.getSeconds()), "日期": d, "區域代碼": a.code, "區域": a.name, "部門": a.dept || "",
-      "結果": bad.length ? "有異常" : "全部正常", "異常項目": bad.join("、"),
-      "異常說明": tag + ab + (naL.length ? "｜" + NA_TAG + naL.join("、") : ""), "檢查人": who };
+    if (dates.length > 1 && !$("btnBack").dataset.confirmRange) { m.className = "msg warn"; m.textContent = "將補登 " + a.name + " 共 " + dates.length + " 天（" + dates[0] + "～" + dates[dates.length - 1] + "），每天結果相同。確定請再按一次「送出補登」。"; $("btnBack").dataset.confirmRange = "1"; return; }
+    delete $("btnBack").dataset.confirmRange;
+    var tag = "【補登：" + ME.name + " " + t.slice(5, 16) + "；" + why + (tm ? "；原點檢時間 " + tm : "") + "】";
     $("btnBack").disabled = true;
     try {
-      await post(CONFIG.saveApi, rec);
-      ROWS = ROWS.concat(splitRows({ value: [rec] }));
-      m.className = "msg info"; m.textContent = "已補登：" + d + " " + a.name + "（檢查人 " + who + "）。";
+      for (var di = 0; di < dates.length; di++) {
+        var rec = { "提交時間": dates[di] + " " + (tm ? tm + ":00" : "23:59:" + p2(now.getSeconds())), "日期": dates[di], "區域代碼": a.code, "區域": a.name, "部門": a.dept || "",
+          "結果": bad.length ? "有異常" : "全部正常", "異常項目": bad.join("、"),
+          "異常說明": tag + ab + (naL.length ? "｜" + NA_TAG + naL.join("、") : ""), "檢查人": who };
+        await post(CONFIG.saveApi, rec);
+        ROWS = ROWS.concat(splitRows({ value: [rec] }));
+        m.className = "msg info"; m.textContent = "補登中… " + (di + 1) + "／" + dates.length; m.classList.remove("hidden");
+      }
+      m.className = "msg info"; m.textContent = "已補登：" + a.name + " 共 " + dates.length + " 天（" + dates[0] + (dates.length > 1 ? "～" + dates[dates.length - 1] : "") + "，檢查人 " + who + "）。";
       $("bkWho").value = ""; $("bkAb").value = "";
       render();
     } catch (e) { m.textContent = "沒有送出（" + (e.message || e) + "），請稍後再試。"; }
@@ -822,15 +850,14 @@ const CONFIG = {
       if (r) { st.done++; if (r.res === "有異常") st.bad++; } else if (!we && past) st.miss++;
       out.push({ date: (d.getMonth() + 1) + "/" + d.getDate(), we: we,
         cells: items.map(function (it) { return !r ? "" : r.na.indexOf(it) >= 0 ? "—" : (r.res === "有異常" && splitItems(r.items).indexOf(it) >= 0 ? "✕" : "✔"); }),
-        who: r ? r.who : "", time: r ? (r.back ? "※" : (r.t.split(" ")[1] || "").slice(0, 5)) : "",
+        who: r ? r.who : "", time: r ? (r.back ? (r.bt || "") : (r.t.split(" ")[1] || "").slice(0, 5)) : "",
         note: r ? ((r.res === "有異常" ? "異常：" + r.items + (r.desc ? "；" + r.desc : "") : "") +
                    earlierOf(a.code.toUpperCase(), k, r).map(function (e) { return "（另 " + e.who + " " + (e.t.split(" ")[1] || "").slice(0, 5) + " 填報" + (e.res === "有異常" ? "異常" : "正常") + "）"; }).join("")) : rest ? "排休（" + rest.who + " 登記）" : (!we && past ? "未點檢" : "") });
     }
     return { rows: out, st: st };
   }
   var NOTES = ["一.辦公室(工廠)共用之電器設備，該單位最後一人下班時應逐項檢查，確認水電均關閉後，掃描現場QR Code填報。",
-               "二.✔＝正常(已關閉)，✕＝異常(說明見備註)，—＝本區沒有此項目，空白＝當日未填報(假日及排休免填，排休於備註註明)。同日多次填報以最後一次為準。",
-               "三.※＝依紙本紀錄補登，補登人、時間及原因保存於系統紀錄。"];
+               "二.✔＝正常(已關閉)，✕＝異常(說明見備註)，—＝本區沒有此項目，空白＝當日未填報(假日及排休免填，排休於備註註明)。同日多次填報以最後一次為準。"];
   function tb3903Sheet(a, ym) {
     var X = window.XLSX, items = CONFIG.items, nc = items.length + 4, M = monthRows(a, ym);
     var aoa = [[CONFIG.company], ["水電檢查記錄表"], ["單位：" + a.name + (a.dept ? "（" + a.dept + "）" : "")], ["日期"].concat(items, ["檢查人", "時間", "備註"])];
