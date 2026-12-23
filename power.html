@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>水電點檢｜兆利 EHS</title>
-<meta name="theme-color" content="#14532d">
+<meta name="theme-color" content="#92400e">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -72,7 +72,7 @@ const CONFIG = {
 };
 </script>
 <style>
-  :root { --bg:#f3f6f4; --ink:#17211c; --muted:#55625b; --line:#dbe3de; --brand:#14532d; --brand-2:#1f7a4a; --soft:#e3f1e8;
+  :root { --bg:#f8f5ef; --ink:#231c12; --muted:#665b4c; --line:#e8dfd0; --brand:#92400e; --brand-2:#b45309; --soft:#fef3c7; --okc:#15803d; --oks:#dcefe3;
           --bad:#b42318; --bad-soft:#fdecea; --warn:#9a5b00; --warn-soft:#fdf1dc; --elec:#a16207; --elec-soft:#fef6dc; }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
@@ -118,7 +118,7 @@ const CONFIG = {
   .row { gap: 6px !important; }
   .tg.naon { background: #64748b; border-color: #64748b; color: #fff; }
   .row.na .nm { color: #94a3b8; text-decoration: line-through; }
-  .tg.okon { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .tg.okon { background: var(--okc); border-color: var(--okc); color: #fff; }
   .tg.badon { background: var(--bad); border-color: var(--bad); color: #fff; }
   .prog { font-size: 14px; color: var(--muted); margin-top: 10px; text-align: right; }
   .allbtn { background: none; border: 0; color: var(--brand-2); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; padding: 4px 0; }
@@ -173,7 +173,7 @@ const CONFIG = {
   table.g tr.bd td { height: 26px; background: #f6f8f7; text-align: left; padding: 0 12px; font-size: 12px; font-weight: 800; color: var(--brand); letter-spacing: .05em; }
   table.g tr:hover td:not(.nm) { filter: brightness(.98); }
   td i.dot { display: inline-block; width: 18px; height: 18px; border-radius: 50%; line-height: 18px; font-style: normal; font-size: 11px; font-weight: 800; }
-  td.c-ok i.dot { background: #dcefe3; color: var(--brand); }
+  td.c-ok i.dot { background: var(--oks); color: var(--okc); }
   td.c-bad i.dot { background: var(--bad); color: #fff; cursor: help; }
   td.c-miss i.dot { width: 6px; height: 6px; background: #f3b4ac; vertical-align: middle; }
   .scap { margin: 6px 2px 0; font-size: 13px; color: var(--muted); }
@@ -186,7 +186,7 @@ const CONFIG = {
   .mi .mn small { color: var(--muted); font-size: 13px; }
   .mi .mn small em { font-style: normal; color: var(--bad); font-weight: 700; }
   .chip { flex: none; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 800; white-space: nowrap; }
-  .chip.k { background: var(--soft); color: var(--brand); } .chip.x { background: var(--bad-soft); color: var(--bad); } .chip.w { background: #f1f5f9; color: #64748b; }
+  .chip.k { background: var(--oks); color: var(--okc); } .chip.x { background: var(--bad-soft); color: var(--bad); } .chip.w { background: #f1f5f9; color: #64748b; }
   @media (max-width: 700px) { .mlist { display: block; } .tw, .legend { display: none; } .stat b { font-size: 22px; } .stat span { font-size: 12px; } }
   td.c-we { background: #fafbfa; }
   label.check { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 6px 0 0; }
@@ -197,7 +197,7 @@ const CONFIG = {
   #rsAreas input { accent-color: var(--brand); }
   #rsAreas label.on { border-color: var(--brand); background: var(--soft); }
   #rsAreas { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-  td.c-back i.dot { background: #fff !important; border: 1.5px dashed var(--brand); }
+  td.c-back i.dot { background: #fff !important; border: 1.5px dashed var(--okc); }
   td.c-rest { background: #f1f5f9; color: #64748b; font-size: 12px; font-weight: 700; }
   .legend { font-size: 12px; color: var(--muted); margin-top: 8px; }
   .qrs { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; margin-top: 14px; }
@@ -293,7 +293,7 @@ const CONFIG = {
       <div id="recMsg" class="msg info hidden"></div>
       <div id="mlist" class="mlist"></div>
       <div class="tw"><table class="g" id="grid"></table></div>
-      <div class="legend"><b style="color:var(--brand)">✓</b> 已點檢　<b style="color:var(--bad)">✕</b> 有異常（滑鼠移上可看項目）　<span style="color:#f3b4ac">●</span> 平日未點檢　<b style="color:#64748b">休</b> 排休　<span style="display:inline-block;width:12px;height:12px;border:1.5px dashed var(--brand);border-radius:50%;vertical-align:-2px"></span> 補登　淡灰＝週末。同一天多次送出以最後一次為準。「下載 PDF」會開啟列印畫面，目的地選「另存為 PDF」，一區一頁；主管完成電子簽核後，簽核人與日期會自動印在頁尾。</div>
+      <div class="legend"><b style="color:var(--okc)">✓</b> 已點檢　<b style="color:var(--bad)">✕</b> 有異常（滑鼠移上可看項目）　<span style="color:#f3b4ac">●</span> 平日未點檢　<b style="color:#64748b">休</b> 排休　<span style="display:inline-block;width:12px;height:12px;border:1.5px dashed var(--brand);border-radius:50%;vertical-align:-2px"></span> 補登　淡灰＝週末。同一天多次送出以最後一次為準。「下載 PDF」會開啟列印畫面，目的地選「另存為 PDF」，一區一頁；主管完成電子簽核後，簽核人與日期會自動印在頁尾。</div>
       <div id="signBox" class="signbox">
         <div class="sbh"><b>單位主管電子簽核</b><span id="signState"></span></div>
         <div id="signForm" class="bar hidden">

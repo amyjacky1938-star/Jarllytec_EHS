@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>發電機點檢｜兆利 EHS</title>
-<meta name="theme-color" content="#14532d">
+<meta name="theme-color" content="#5b21b6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -34,9 +34,9 @@ const CONFIG = {
   gens: [
     { code: "J1-B1F-GEN", name: "J1 B1F 發電機", dept: "管理部", na: [], note: "" },
     { code: "J2-B1F-GEN", name: "J2 B1F 發電機", dept: "管理部", na: [], note: "" },
-    { code: "J3-B1F-GEN", name: "J3 B1F 發電機（三廠）", dept: "管理部", na: [11], note: "柴油桶 400 升" }
+    { code: "J3-B1F-GEN", name: "J3 B1F 發電機", dept: "管理部", na: [], note: "" }
   ],
-  /* 24 個檢查項目（依 TB4305 發電機每月檢查紀錄表） */
+  /* 23 個檢查項目（依 TB4305 發電機每月檢查紀錄表，已刪除原第 11 項燃料油管控制閥） */
   items: [
     { no: 1, name: "發電機室內周圍環境是否良好", how: "目視" },
     { no: 2, name: "各開關的切換動作情形是否良好", how: "目視、手動操作" },
@@ -48,25 +48,24 @@ const CONFIG = {
     { no: 8, name: "充電電壓是否正常（12V～15V）", how: "三用電錶量測", meas: [{ k: "充電電壓1", t: "num", unit: "V", label: "電壓", min: 12, max: 15 }, { k: "充電電壓2", t: "num", unit: "V", label: "電壓（第2組）", opt: true, min: 12, max: 15 }] },
     { no: 9, name: "蓄電池是否正常（建議3年更換）", how: "目視", meas: [{ k: "電池水位", t: "lh", label: "電池水位" }] },
     { no: 10, name: "冷卻水出入口之開關是否正常", how: "目視" },
-    { no: 11, name: "燃料油管控制閥之開關是否正常", how: "目視、手動操作" },
-    { no: 12, name: "空氣槽及空氣壓縮是否正常", how: "目視" },
-    { no: 13, name: "起動動作確認", how: "目視、操作" },
-    { no: 14, name: "各計器及指示燈之指示", how: "目視、操作" },
-    { no: 15, name: "發電機及引擎運轉狀態", how: "目視、聽、操作" },
-    { no: 16, name: "電源切替", how: "手動" },
-    { no: 17, name: "連續升載運轉狀態", how: "目視、操作儀器監看" },
-    { no: 18, name: "瞬時負載投入性能", how: "目視、操作儀器監看", meas: [{ k: "瞬時負載電壓", t: "num", unit: "V", label: "電壓" }] },
-    { no: 19, name: "排氣管", how: "目視" },
-    { no: 20, name: "冷卻水循環", how: "目視" },
-    { no: 21, name: "空氣槽及空氣壓縮機", how: "目視" },
-    { no: 22, name: "運轉後燃料油量、油溫、水溫", how: "目視、油表、溫度表", meas: [{ k: "運轉後油量", t: "num", unit: "成", label: "油量", min: 0, max: 10 }, { k: "運轉後水溫", t: "num", unit: "度", label: "水溫" }] },
-    { no: 23, name: "引擎之皮帶及過濾器", how: "目視、手動檢查" },
-    { no: 24, name: "保安裝置、保護網電器", how: "目視" }
+    { no: 11, name: "空氣槽及空氣壓縮是否正常", how: "目視" },
+    { no: 12, name: "起動動作確認", how: "目視、操作" },
+    { no: 13, name: "各計器及指示燈之指示", how: "目視、操作" },
+    { no: 14, name: "發電機及引擎運轉狀態", how: "目視、聽、操作" },
+    { no: 15, name: "電源切替", how: "手動" },
+    { no: 16, name: "連續升載運轉狀態", how: "目視、操作儀器監看" },
+    { no: 17, name: "瞬時負載投入性能", how: "目視、操作儀器監看", meas: [{ k: "瞬時負載電壓", t: "num", unit: "V", label: "電壓" }] },
+    { no: 18, name: "排氣管", how: "目視" },
+    { no: 19, name: "冷卻水循環", how: "目視" },
+    { no: 20, name: "空氣槽及空氣壓縮機", how: "目視" },
+    { no: 21, name: "運轉後燃料油量、油溫、水溫", how: "目視、油表、溫度表", meas: [{ k: "運轉後油量", t: "num", unit: "成", label: "油量", min: 0, max: 10 }, { k: "運轉後水溫", t: "num", unit: "度", label: "水溫" }] },
+    { no: 22, name: "引擎之皮帶及過濾器", how: "目視、手動檢查" },
+    { no: 23, name: "保安裝置、保護網電器", how: "目視" }
   ]
 };
 </script>
 <style>
-  :root { --bg:#f3f6f4; --ink:#17211c; --muted:#55625b; --line:#dbe3de; --brand:#14532d; --brand-2:#1f7a4a; --soft:#e3f1e8;
+  :root { --bg:#f5f3fa; --ink:#1c1726; --muted:#5d566b; --line:#e0dcea; --brand:#5b21b6; --brand-2:#6d28d9; --soft:#ede9fe;
           --bad:#b42318; --bad-soft:#fdecea; --warn:#9a5b00; --warn-soft:#fdf1dc; }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
@@ -84,13 +83,15 @@ const CONFIG = {
   main { max-width: 1100px; margin: 0 auto; padding: 0 14px 40px; }
   .card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px 16px; margin-top: 14px; }
   .area { display: flex; gap: 12px; align-items: center; }
-  .area .ic { width: 52px; height: 52px; border-radius: 14px; background: #fef6dc; color: #a16207; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 26px; }
+  .area .ic { width: 52px; height: 52px; border-radius: 14px; background: var(--soft); color: var(--brand); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 26px; }
   .area b { display: block; font-size: 20px; }
   .area span { color: var(--muted); font-size: 14px; }
   label.f { display: block; font-weight: 700; font-size: 14px; margin: 0 0 6px; color: #36423c; }
   input[type=text], input[type=month], input[type=date], input[type=number], select, textarea { width: 100%; border: 1px solid #c4cfc8; border-radius: 12px; padding: 0 12px; height: 48px; font: inherit; font-size: 16px; background: #fafcfb; color: var(--ink); }
   .bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
-  .bar > div { flex: 1 1 160px; min-width: 0; }
+  .bar > div { flex: 1 1 160px; min-width: 0; overflow: hidden; }
+  input[type=date], input[type=month] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; line-height: 46px; }
+  input[type=date]::-webkit-date-and-time-value, input[type=month]::-webkit-date-and-time-value { text-align: left; margin: 0; }
   button.pri, button.sec { height: 48px; border-radius: 12px; font: inherit; font-weight: 800; font-size: 15px; padding: 0 16px; cursor: pointer; }
   button.pri { background: var(--brand); color: #fff; border: 0; }
   button.sec { background: #fff; color: var(--ink); border: 1px solid var(--line); }
@@ -99,9 +100,9 @@ const CONFIG = {
   .it .top { display: flex; align-items: center; gap: 6px; }
   .it .nm { flex: 1; font-size: 16px; font-weight: 700; min-width: 0; }
   .it .nm small { display: block; font-size: 12px; color: var(--muted); font-weight: 500; }
-  .it .no { width: 26px; height: 26px; border-radius: 50%; background: #eef3ef; color: var(--brand); font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none; }
+  .it .no { width: 26px; height: 26px; border-radius: 50%; background: var(--soft); color: var(--brand); font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none; }
   .tg { border: 2px solid var(--line); background: #fff; border-radius: 12px; height: 44px; min-width: 56px; padding: 0 6px; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; color: #64748b; flex: none; }
-  .tg.okon { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .tg.okon { background: #15803d; border-color: #15803d; color: #fff; }
   .tg.badon { background: var(--bad); border-color: var(--bad); color: #fff; }
   .tg.naon { background: #64748b; border-color: #64748b; color: #fff; }
   .it.na .nm { color: #94a3b8; text-decoration: line-through; }
@@ -128,7 +129,7 @@ const CONFIG = {
   table.y td.nm { text-align: left; font-weight: 700; white-space: nowrap; padding-left: 8px; }
   table.y td.cur { background: #f6faf7; }
   .pill { display: inline-block; border-radius: 999px; padding: 3px 8px; font-size: 12px; font-weight: 800; white-space: nowrap; }
-  .pill.ok { background: #dcefe3; color: var(--brand); } .pill.bad { background: var(--bad); color: #fff; } .pill.miss { background: var(--bad-soft); color: var(--bad); } .pill.wait { background: #f1f5f9; color: #64748b; }
+  .pill.ok { background: #dcefe3; color: #14532d; } .pill.bad { background: var(--bad); color: #fff; } .pill.miss { background: var(--bad-soft); color: var(--bad); } .pill.wait { background: #f1f5f9; color: #64748b; }
   .tw { overflow-x: auto; }
   .signbox { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-top: 14px; background: #fbfdfc; }
   .sbh { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -166,7 +167,7 @@ const CONFIG = {
     </div>
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <b>逐項檢查（共 24 項）</b>
+        <b>逐項檢查（共 23 項）</b>
         <button type="button" class="sec" id="btnAllOk" style="height:38px;font-size:13px">其餘未點的全部設為正常</button>
       </div>
       <div id="items"></div>
@@ -190,7 +191,7 @@ const CONFIG = {
     <div class="card" style="text-align:center;padding:28px 18px">
       <h2 style="margin:0 0 8px">請先登入平台</h2>
       <p class="note" style="margin:0 0 16px">發電機點檢紀錄需要從「兆利 EHS 智慧管理平台」用工號登入後再進入。<br>現場點檢請直接掃描發電機旁的 QR Code。</p>
-      <a id="gateLink" href="#" style="display:inline-block;text-decoration:none;padding:12px 22px;border-radius:12px;background:#14532d;color:#fff;font-weight:800">前往平台登入</a>
+      <a id="gateLink" href="#" style="display:inline-block;text-decoration:none;padding:12px 22px;border-radius:12px;background:#5b21b6;color:#fff;font-weight:800">前往平台登入</a>
     </div>
   </section>
 
@@ -200,6 +201,7 @@ const CONFIG = {
       <div class="bar">
         <div><label class="f" for="yr">年度</label><select id="yr"></select></div>
         <div><label class="f" for="mon">月份（下載／簽核用）</label><input type="month" id="mon"></div>
+        <div><label class="f" for="plant">廠區（下載用）</label><select id="plant"><option value="">全部</option><option>J1</option><option>J2</option><option>J3</option></select></div>
         <button type="button" class="pri" id="btnLoad" style="flex:none">重新整理</button>
       </div>
       <div class="tw"><table class="y" id="yGrid"></table></div>
@@ -213,7 +215,7 @@ const CONFIG = {
         <div id="signMsg" class="msg hidden"></div>
       </div>
       <div class="bar" style="margin-top:14px">
-        <button type="button" class="pri" id="btnPdf" style="flex:none">下載 PDF（選定月份）</button>
+        <button type="button" class="pri" id="btnPdf" style="flex:none">下載 PDF</button>
         <button type="button" class="sec" id="btnRaw" style="flex:none">匯出明細 Excel</button>
         <button type="button" class="sec" id="btnQrPage" style="flex:none" onclick="location.search='?view=qr'">列印 QR Code</button>
       </div>
@@ -320,7 +322,7 @@ const CONFIG = {
   }
   function updateSend() {
     var n = CONFIG.items.filter(function (it) { return ST[it.no]; }).length, miss = missing();
-    $("prog").textContent = "已選 " + n + "／24";
+    $("prog").textContent = "已選 " + n + "／" + CONFIG.items.length;
     $("btnSend").disabled = miss.length > 0;
     $("sendSub").textContent = miss.length ? "還差：" + miss.slice(0, 3).join("、") + (miss.length > 3 ? "…等 " + miss.length + " 項" : "") : "全部完成，可以送出";
   }
@@ -462,7 +464,7 @@ const CONFIG = {
       h += "<tr><td>" + it.no + "</td><td class='l'>" + esc(it.name) + "</td><td>" + esc(it.how) + "</td><td class='l " + (x && x.s === "bad" ? "x" : "") + "'>" +
         (x ? esc(x.mark) + (x.meas ? "<br><small>" + esc(x.meas) + "</small>" : "") : (r ? "" : "")) + "</td><td class='l'>" + (x ? esc(x.fix) : "") + "</td></tr>";
     });
-    h += "</tbody></table><div class='pn'>注意事項：1.檢查結果應詳實紀錄。2.✔＝正常，✕＝異常(改善措施見右欄)，—＝不適用(本機未安裝此設備)。" + (r ? "" : "<b style='color:#c00000'>　本月無檢查紀錄。</b>") + "</div>" +
+    h += "</tbody></table><div class='pn'>注意事項：1.檢查結果應詳實紀錄。2.✔＝正常，✕＝異常(改善措施見右欄)，—＝不適用。" + (r ? "" : "<b style='color:#c00000'>　本月無檢查紀錄。</b>") + "</div>" +
       "<div class='ps'><div class='sg'><span>主管：</span><i>" + (sg ? esc(sg.who) + "（電子簽核）" : "") + "</i><span>日期：</span><i class='s'>" + (sg ? sg.d : "") + "</i>" +
       "<span>檢查人員：</span><i>" + (r ? esc(r.who) : "") + "</i></div><div class='cd'>" + esc(CONFIG.formCode) + "</div></div></section>";
     return h;
@@ -479,8 +481,9 @@ const CONFIG = {
       ".pn{font-size:9pt;margin-top:4px;line-height:1.5}.ps{display:flex;align-items:flex-end;gap:12px;margin-top:8px;font-size:11pt}.sg{display:flex;align-items:flex-end;gap:4px;margin-left:auto}" +
       ".sg i{display:inline-block;min-width:36mm;border-bottom:1px solid #000;height:7mm;font-style:normal;text-align:center;line-height:7mm;white-space:nowrap}.sg i.s{min-width:24mm}.sg span{margin-left:8px}.cd{font-size:9pt}" +
       "@media screen{body{background:#eee}.pg{background:#fff;width:210mm;margin:10px auto;box-shadow:0 2px 8px rgba(0,0,0,.2)}}";
-    var body = CONFIG.gens.map(function (g) { return pageHtml(g, ym, recOf(g.code, ym), sg); }).join("");
-    w.document.write("<!DOCTYPE html><html lang='zh-Hant'><head><meta charset='UTF-8'><title>ETB4305_發電機每月檢查紀錄表_" + ym + "</title><style>" + css + "</style></head><body>" + body + "<script>setTimeout(function(){window.print()},400)<\/script></body></html>");
+    var pl = $("plant").value, list = CONFIG.gens.filter(function (g) { return !pl || g.code.toUpperCase().indexOf(pl + "-") === 0; });
+    var body = list.map(function (g) { return pageHtml(g, ym, recOf(g.code, ym), sg); }).join("");
+    w.document.write("<!DOCTYPE html><html lang='zh-Hant'><head><meta charset='UTF-8'><title>ETB4305_發電機每月檢查紀錄表_" + ym + (pl ? "_" + pl : "_全部") + "</title><style>" + css + "</style></head><body>" + body + "<script>setTimeout(function(){window.print()},400)<\/script></body></html>");
     w.document.close();
   };
   /* 明細 Excel（純資料，給管理部門） */
