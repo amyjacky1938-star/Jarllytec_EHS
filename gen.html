@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>發電機點檢｜兆利 EHS</title>
+<meta name="theme-color" content="#14532d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="發電機點檢">
+<link rel="apple-touch-icon" href="https://amyjacky1938-star.github.io/Jarllytec_EHS/icon-192.png">
+<script>
+/* ===== 設定區：只需要改這裡 ===== */
+const CONFIG = {
+  /* Power Automate「發電機點檢-寫入」流程的 HTTP 網址（建好後貼上） */
+  saveApi: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/23/workflows/c81365c25b7045bf89ba098982a1c680/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=PZz7Y5Tk091e_RbUoHGdggyt9uHUqLs78XPCQmWyStw",
+  /* Power Automate「發電機點檢-讀取」流程的 HTTP 網址 */
+  readApi: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/11/workflows/b397730f671d478bb8477539a89d394d/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=jUlLdOKhmYZczSPS1uPji-1x-Xt8j-IdREo9CWQSjms",
+  portal: "https://amyjacky1938-star.github.io/Jarllytec_EHS/",
+  pageUrl: "https://amyjacky1938-star.github.io/Jarllytec_EHS/gen.html",
+  formCode: "ETB4305_A",
+  company: "兆利科技工業股份有限公司",
+  /* 系統啟用月份：這個月以前不算漏檢 */
+  startMonth: "2026-12",
+  /* 管理權限：可匯出明細、列印 QR Code */
+  adminDepts: ["勞安室", "管理部", "集團管理處"],
+  /* 可以幫所有部門簽核的部門／工號（工號留空＝該部門的人都可以） */
+  proxyDepts: ["集團管理處"],
+  proxySigners: [],
+  /* 簽核名單（填工號）。沒填＝負責部門登入的人都能簽 */
+  signers: {},
+  /* 發電機清單。na：這台沒有的項目（項次），點檢時預設「不適用」；note：備註 */
+  gens: [
+    { code: "J1-B1F-GEN", name: "J1 B1F 發電機", dept: "管理部", na: [], note: "" },
+    { code: "J2-B1F-GEN", name: "J2 B1F 發電機", dept: "管理部", na: [], note: "" },
+    { code: "J3-B1F-GEN", name: "J3 B1F 發電機（三廠）", dept: "管理部", na: [11], note: "柴油桶 400 升" }
+  ],
+  /* 24 個檢查項目（依 TB4305 發電機每月檢查紀錄表） */
+  items: [
+    { no: 1, name: "發電機室內周圍環境是否良好", how: "目視" },
+    { no: 2, name: "各開關的切換動作情形是否良好", how: "目視、手動操作" },
+    { no: 3, name: "各種指示燈是否正常", how: "目視" },
+    { no: 4, name: "潤滑油質、油量、油管是否正常", how: "目視、油量表", meas: [{ k: "潤滑油量", t: "lh", label: "油量位置" }] },
+    { no: 5, name: "燃料油泵油管", how: "目視" },
+    { no: 6, name: "冷卻水質水管是否良好", how: "目視、量表", meas: [{ k: "冷卻水量", t: "lh", label: "水量位置" }] },
+    { no: 7, name: "排氣管狀況是否正常", how: "目視、試車" },
+    { no: 8, name: "充電電壓是否正常（12V～15V）", how: "三用電錶量測", meas: [{ k: "充電電壓1", t: "num", unit: "V", label: "電壓", min: 12, max: 15 }, { k: "充電電壓2", t: "num", unit: "V", label: "電壓（第2組）", opt: true, min: 12, max: 15 }] },
+    { no: 9, name: "蓄電池是否正常（建議3年更換）", how: "目視", meas: [{ k: "電池水位", t: "lh", label: "電池水位" }] },
+    { no: 10, name: "冷卻水出入口之開關是否正常", how: "目視" },
+    { no: 11, name: "燃料油管控制閥之開關是否正常", how: "目視、手動操作" },
+    { no: 12, name: "空氣槽及空氣壓縮是否正常", how: "目視" },
+    { no: 13, name: "起動動作確認", how: "目視、操作" },
+    { no: 14, name: "各計器及指示燈之指示", how: "目視、操作" },
+    { no: 15, name: "發電機及引擎運轉狀態", how: "目視、聽、操作" },
+    { no: 16, name: "電源切替", how: "手動" },
+    { no: 17, name: "連續升載運轉狀態", how: "目視、操作儀器監看" },
+    { no: 18, name: "瞬時負載投入性能", how: "目視、操作儀器監看", meas: [{ k: "瞬時負載電壓", t: "num", unit: "V", label: "電壓" }] },
+    { no: 19, name: "排氣管", how: "目視" },
+    { no: 20, name: "冷卻水循環", how: "目視" },
+    { no: 21, name: "空氣槽及空氣壓縮機", how: "目視" },
+    { no: 22, name: "運轉後燃料油量、油溫、水溫", how: "目視、油表、溫度表", meas: [{ k: "運轉後油量", t: "num", unit: "成", label: "油量", min: 0, max: 10 }, { k: "運轉後水溫", t: "num", unit: "度", label: "水溫" }] },
+    { no: 23, name: "引擎之皮帶及過濾器", how: "目視、手動檢查" },
+    { no: 24, name: "保安裝置、保護網電器", how: "目視" }
+  ]
+};
+</script>
+<style>
+  :root { --bg:#f3f6f4; --ink:#17211c; --muted:#55625b; --line:#dbe3de; --brand:#14532d; --brand-2:#1f7a4a; --soft:#e3f1e8;
+          --bad:#b42318; --bad-soft:#fdecea; --warn:#9a5b00; --warn-soft:#fdf1dc; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .hidden { display: none !important; }
+  header { background: var(--brand); color: #fff; padding: 14px 16px 18px; border-radius: 0 0 22px 22px; }
+  .hrow { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; row-gap: 8px; }
+  .plate { background: #fff; border-radius: 10px; padding: 5px 9px; display: flex; }
+  .plate img { height: 26px; width: auto; display: block; }
+  .brand h1 { margin: 0; font-size: 18px; }
+  .brand p { margin: 1px 0 0; font-size: 12px; opacity: .85; }
+  @media (max-width: 560px) { .hrow { align-items: flex-start; } .brand > div:last-child { flex-basis: 100%; } .plate img { height: 22px; } }
+  a.home { color: #fff; text-decoration: none; font-size: 13px; font-weight: 800; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 6px 12px; white-space: nowrap; flex: none; }
+  main { max-width: 1100px; margin: 0 auto; padding: 0 14px 40px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px 16px; margin-top: 14px; }
+  .area { display: flex; gap: 12px; align-items: center; }
+  .area .ic { width: 52px; height: 52px; border-radius: 14px; background: #fef6dc; color: #a16207; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 26px; }
+  .area b { display: block; font-size: 20px; }
+  .area span { color: var(--muted); font-size: 14px; }
+  label.f { display: block; font-weight: 700; font-size: 14px; margin: 0 0 6px; color: #36423c; }
+  input[type=text], input[type=month], input[type=date], input[type=number], select, textarea { width: 100%; border: 1px solid #c4cfc8; border-radius: 12px; padding: 0 12px; height: 48px; font: inherit; font-size: 16px; background: #fafcfb; color: var(--ink); }
+  .bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .bar > div { flex: 1 1 160px; min-width: 0; }
+  button.pri, button.sec { height: 48px; border-radius: 12px; font: inherit; font-weight: 800; font-size: 15px; padding: 0 16px; cursor: pointer; }
+  button.pri { background: var(--brand); color: #fff; border: 0; }
+  button.sec { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .it { border-bottom: 1px solid #edf1ee; padding: 12px 0; }
+  .it .top { display: flex; align-items: center; gap: 6px; }
+  .it .nm { flex: 1; font-size: 16px; font-weight: 700; min-width: 0; }
+  .it .nm small { display: block; font-size: 12px; color: var(--muted); font-weight: 500; }
+  .it .no { width: 26px; height: 26px; border-radius: 50%; background: #eef3ef; color: var(--brand); font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none; }
+  .tg { border: 2px solid var(--line); background: #fff; border-radius: 12px; height: 44px; min-width: 56px; padding: 0 6px; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; color: #64748b; flex: none; }
+  .tg.okon { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .tg.badon { background: var(--bad); border-color: var(--bad); color: #fff; }
+  .tg.naon { background: #64748b; border-color: #64748b; color: #fff; }
+  .it.na .nm { color: #94a3b8; text-decoration: line-through; }
+  .meas { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0 32px; }
+  .meas label { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; background: #f6f8f7; border-radius: 10px; padding: 6px 8px; }
+  .meas input { width: 86px; height: 38px; font-size: 16px; }
+  .meas select { width: 76px; height: 38px; }
+  .meas .warnv { color: var(--warn); font-size: 12px; }
+  .fix { margin: 8px 0 0 32px; }
+  .fix input { height: 42px; border-color: #f3c2bd; background: #fffafa; }
+  .prog { font-size: 14px; color: var(--muted); margin-top: 10px; text-align: right; }
+  .big { width: 100%; border: 0; border-radius: 16px; font: inherit; font-weight: 800; cursor: pointer; background: var(--brand); color: #fff; height: 70px; font-size: 20px; margin-top: 16px; }
+  .big small { display: block; font-size: 13px; font-weight: 500; opacity: .9; }
+  .note { font-size: 13px; color: var(--muted); line-height: 1.6; margin-top: 12px; }
+  .msg { border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-top: 12px; line-height: 1.55; }
+  .msg.info { background: var(--soft); color: var(--brand); }
+  .msg.warn { background: var(--warn-soft); color: var(--warn); }
+  .msg.err { background: var(--bad-soft); color: var(--bad); }
+  .done { text-align: center; padding: 30px 16px; }
+  .done .ring { width: 84px; height: 84px; border-radius: 50%; background: var(--soft); color: var(--brand); display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; font-size: 40px; }
+  table.y { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 12px; }
+  table.y th, table.y td { border-bottom: 1px solid #f0f3f1; text-align: center; padding: 8px 4px; }
+  table.y th { color: #64748b; font-weight: 600; font-size: 12px; }
+  table.y td.nm { text-align: left; font-weight: 700; white-space: nowrap; padding-left: 8px; }
+  table.y td.cur { background: #f6faf7; }
+  .pill { display: inline-block; border-radius: 999px; padding: 3px 8px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+  .pill.ok { background: #dcefe3; color: var(--brand); } .pill.bad { background: var(--bad); color: #fff; } .pill.miss { background: var(--bad-soft); color: var(--bad); } .pill.wait { background: #f1f5f9; color: #64748b; }
+  .tw { overflow-x: auto; }
+  .signbox { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-top: 14px; background: #fbfdfc; }
+  .sbh { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .sbh span { font-size: 14px; color: var(--muted); }
+  .sbh span.sok { color: var(--brand); font-weight: 700; }
+  .qrs { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .qr { border: 2px solid var(--brand); border-radius: 14px; padding: 14px; text-align: center; background: #fff; page-break-inside: avoid; }
+  .qr h3 { margin: 0 0 2px; font-size: 13px; color: var(--brand); }
+  .qr b { display: block; font-size: 18px; margin-bottom: 8px; }
+  .qr .im img { width: 170px; height: 170px; }
+  .qr .d { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  @media print { header, .noprint { display: none !important; } body { background: #fff; } .card { border: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div class="brand">
+      <div class="plate"><img src="data:image/png;base64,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" alt="兆利科技"></div>
+      <div><h1>發電機點檢</h1><p>發電機每月檢查（ETB4305）</p></div>
+    </div>
+    <a class="home noprint" id="homeLink" href="#">⌂ 平台入口</a>
+  </div>
+</header>
+<main>
+  <!-- 現場點檢 -->
+  <section id="vScan" class="hidden">
+    <div class="card">
+      <div class="area"><div class="ic">⚡</div><div><b id="gName">-</b><span id="gSub"></span></div></div>
+      <div class="bar" style="margin-top:14px">
+        <div><label class="f" for="who">檢查人員</label><input type="text" id="who" autocomplete="name" placeholder="你的姓名"></div>
+        <div><label class="f" for="chkDate">檢查日期</label><input type="date" id="chkDate"></div>
+      </div>
+      <div id="lastMsg" class="msg info hidden"></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <b>逐項檢查（共 24 項）</b>
+        <button type="button" class="sec" id="btnAllOk" style="height:38px;font-size:13px">其餘未點的全部設為正常</button>
+      </div>
+      <div id="items"></div>
+      <div class="prog" id="prog"></div>
+      <div id="scanErr" class="msg err hidden"></div>
+      <button type="button" class="big" id="btnSend" disabled>送出<small id="sendSub"></small></button>
+      <p class="note">每一項都要選「正常／異常／不適用」。有量測欄位的要填數值；選「異常」要填改善措施。</p>
+    </div>
+  </section>
+
+  <section id="vDone" class="hidden">
+    <div class="card done">
+      <div class="ring">✓</div>
+      <h2 id="doneT" style="margin:0 0 6px">已送出</h2>
+      <p id="doneS" class="note" style="margin:0 0 16px"></p>
+      <button type="button" class="sec" onclick="location.reload()">重新填寫</button>
+    </div>
+  </section>
+
+  <section id="vGate" class="hidden">
+    <div class="card" style="text-align:center;padding:28px 18px">
+      <h2 style="margin:0 0 8px">請先登入平台</h2>
+      <p class="note" style="margin:0 0 16px">發電機點檢紀錄需要從「兆利 EHS 智慧管理平台」用工號登入後再進入。<br>現場點檢請直接掃描發電機旁的 QR Code。</p>
+      <a id="gateLink" href="#" style="display:inline-block;text-decoration:none;padding:12px 22px;border-radius:12px;background:#14532d;color:#fff;font-weight:800">前往平台登入</a>
+    </div>
+  </section>
+
+  <!-- 紀錄 -->
+  <section id="vRec" class="hidden">
+    <div class="card">
+      <div class="bar">
+        <div><label class="f" for="yr">年度</label><select id="yr"></select></div>
+        <div><label class="f" for="mon">月份（下載／簽核用）</label><input type="month" id="mon"></div>
+        <button type="button" class="pri" id="btnLoad" style="flex:none">重新整理</button>
+      </div>
+      <div class="tw"><table class="y" id="yGrid"></table></div>
+      <p class="note">✓ 已檢查　✕ 有異常　未檢＝該月沒有檢查紀錄（本月月底前顯示「待檢」）。點月份格子可以看當月結果。</p>
+      <div id="signBox" class="signbox">
+        <div class="sbh"><b>主管電子簽核</b><span id="signState"></span></div>
+        <div id="signForm" class="bar hidden" style="margin-top:10px">
+          <div><label class="f" for="sgName">簽核主管</label><input type="text" id="sgName" readonly></div>
+          <button type="button" class="pri" id="btnSign" style="flex:none">確認簽核本月紀錄</button>
+        </div>
+        <div id="signMsg" class="msg hidden"></div>
+      </div>
+      <div class="bar" style="margin-top:14px">
+        <button type="button" class="pri" id="btnPdf" style="flex:none">下載 PDF（選定月份）</button>
+        <button type="button" class="sec" id="btnRaw" style="flex:none">匯出明細 Excel</button>
+        <button type="button" class="sec" id="btnQrPage" style="flex:none" onclick="location.search='?view=qr'">列印 QR Code</button>
+      </div>
+      <div id="recMsg" class="msg hidden"></div>
+    </div>
+  </section>
+
+  <section id="vQr" class="hidden">
+    <div class="card noprint"><div class="bar"><button type="button" class="pri" onclick="window.print()" style="flex:none">列印</button><button type="button" class="sec" onclick="location.search=''" style="flex:none">回紀錄</button></div></div>
+    <div class="card"><div class="qrs" id="qrs"></div></div>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function p2(n) { return String(n).padStart(2, "0"); }
+  function ymd(d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+  function hm(d) { return p2(d.getHours()) + ":" + p2(d.getMinutes()); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>'"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]; }); }
+  function show(id) { ["vScan", "vDone", "vRec", "vQr", "vGate"].forEach(function (v) { $(v).classList.toggle("hidden", v !== id); }); }
+  function genBy(code) { code = String(code || "").toUpperCase(); return CONFIG.gens.filter(function (g) { return g.code.toUpperCase() === code; })[0] || null; }
+  $("homeLink").href = CONFIG.portal;
+
+  async function post(url, obj) {
+    var ctrl = new AbortController(), t = setTimeout(function () { ctrl.abort(); }, 30000);
+    try {
+      var r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(obj || {}), signal: ctrl.signal });
+      var txt = await r.text();
+      if (!r.ok) throw new Error("伺服器回應 " + r.status);
+      try { return txt ? JSON.parse(txt) : {}; } catch (e) { return { raw: txt }; }
+    } catch (e) { if (e.name === "AbortError") throw new Error("等候超過 30 秒"); throw e; }
+    finally { clearTimeout(t); }
+  }
+  /* 網路不穩時先存在手機，下次打開自動補送 */
+  var QK = "gen_queue_v1";
+  function qGet() { try { return JSON.parse(localStorage.getItem(QK) || "[]"); } catch (e) { return []; } }
+  function qSet(a) { try { localStorage.setItem(QK, JSON.stringify(a)); } catch (e) {} }
+  async function flush() { var a = qGet(), left = []; if (!a.length || !CONFIG.saveApi) return; for (var i = 0; i < a.length; i++) { try { await post(CONFIG.saveApi, a[i]); } catch (e) { left.push(a[i]); } } qSet(left); }
+
+  function portalUser() { try { var u = JSON.parse(sessionStorage.getItem("ehs_portal_user") || "null"); if (u && u.name) return u; } catch (e) {} return null; }
+  var ME = portalUser();
+  function isAdmin() { return !!ME && CONFIG.adminDepts.indexOf(ME.dept) >= 0; }
+  function canSign(dept) {
+    if (!ME) return false;
+    if (CONFIG.proxyDepts.indexOf(ME.dept) >= 0 && (!CONFIG.proxySigners.length || CONFIG.proxySigners.indexOf(String(ME.empId || "")) >= 0)) return true;
+    if (ME.dept !== dept) return false;
+    var L = CONFIG.signers[dept]; return !L || !L.length || L.indexOf(String(ME.empId || "")) >= 0;
+  }
+
+  /* ---------- 現場點檢 ---------- */
+  var G = null, ST = {}, MV = {}, FX = {};
+  function measText(it, src) {
+    return (it.meas || []).map(function (m) { var v = src[m.k]; return v === "" || v == null ? "" : m.label + "：" + v + (m.unit || ""); }).filter(Boolean).join("　");
+  }
+  function paint() {
+    var box = $("items"); box.textContent = "";
+    var n = 0, ready = true;
+    CONFIG.items.forEach(function (it) {
+      var s = ST[it.no], d = document.createElement("div"); d.className = "it" + (s === "na" ? " na" : "");
+      var top = document.createElement("div"); top.className = "top";
+      top.innerHTML = "<span class='no'>" + it.no + "</span><div class='nm'>" + esc(it.name) + "<small>" + esc(it.how) + "</small></div>";
+      [["ok", "正常", "okon"], ["bad", "異常", "badon"], ["na", "不適用", "naon"]].forEach(function (b) {
+        var bt = document.createElement("button"); bt.type = "button"; bt.className = "tg" + (s === b[0] ? " " + b[2] : ""); bt.textContent = b[1];
+        bt.onclick = function () { ST[it.no] = b[0]; paint(); }; top.appendChild(bt);
+      });
+      d.appendChild(top);
+      if (it.meas && s !== "na") {
+        var ms = document.createElement("div"); ms.className = "meas";
+        it.meas.forEach(function (m) {
+          var lb = document.createElement("label"), inp;
+          lb.appendChild(document.createTextNode(m.label));
+          if (m.t === "lh") { inp = document.createElement("select"); ["", "L", "中", "H"].forEach(function (o) { var op = document.createElement("option"); op.value = o; op.textContent = o || "選擇"; inp.appendChild(op); }); }
+          else { inp = document.createElement("input"); inp.type = "number"; inp.inputMode = "decimal"; inp.step = "0.1"; inp.placeholder = m.opt ? "選填" : ""; }
+          inp.value = MV[m.k] || "";
+          inp.oninput = inp.onchange = function () { MV[m.k] = inp.value.trim(); updateSend(); var w = lb.querySelector(".warnv"); if (w) w.textContent = outRange(m) ? "超出 " + m.min + "～" + m.max + m.unit : ""; };
+          lb.appendChild(inp);
+          if (m.unit) lb.appendChild(document.createTextNode(m.unit));
+          if (m.min != null) { var w = document.createElement("span"); w.className = "warnv"; w.textContent = outRange(m) ? "超出 " + m.min + "～" + m.max + m.unit : ""; lb.appendChild(w); }
+          ms.appendChild(lb);
+        });
+        d.appendChild(ms);
+      }
+      if (s === "bad") {
+        var fx = document.createElement("div"); fx.className = "fix";
+        var fi = document.createElement("input"); fi.type = "text"; fi.placeholder = "改善措施（必填），例如：已補充冷卻水"; fi.value = FX[it.no] || "";
+        fi.oninput = function () { FX[it.no] = fi.value; updateSend(); }; fx.appendChild(fi); d.appendChild(fx);
+      }
+      box.appendChild(d);
+    });
+    updateSend();
+  }
+  function outRange(m) { var v = parseFloat(MV[m.k]); return m.min != null && !isNaN(v) && (v < m.min || v > m.max); }
+  function missing() {
+    var out = [];
+    CONFIG.items.forEach(function (it) {
+      var s = ST[it.no];
+      if (!s) { out.push(it.no + " 未選"); return; }
+      if (s !== "na") (it.meas || []).forEach(function (m) { if (!m.opt && !MV[m.k]) out.push(it.no + " " + m.label + "未填"); });
+      if (s === "bad" && !String(FX[it.no] || "").trim()) out.push(it.no + " 改善措施未填");
+    });
+    return out;
+  }
+  function updateSend() {
+    var n = CONFIG.items.filter(function (it) { return ST[it.no]; }).length, miss = missing();
+    $("prog").textContent = "已選 " + n + "／24";
+    $("btnSend").disabled = miss.length > 0;
+    $("sendSub").textContent = miss.length ? "還差：" + miss.slice(0, 3).join("、") + (miss.length > 3 ? "…等 " + miss.length + " 項" : "") : "全部完成，可以送出";
+  }
+  function initScan(code) {
+    G = genBy(code);
+    if (!G) { show("vGate"); $("gateLink").href = CONFIG.portal; return; }
+    $("gName").textContent = G.name; $("gSub").textContent = G.dept + (G.note ? "｜" + G.note : "");
+    $("who").value = (ME && ME.name) || (function () { try { return localStorage.getItem("gen_inspector") || ""; } catch (e) { return ""; } })();
+    $("chkDate").value = ymd(new Date()); $("chkDate").max = ymd(new Date());
+    ST = {}; MV = {}; FX = {};
+    (G.na || []).forEach(function (no) { ST[no] = "na"; });
+    try { var last = JSON.parse(localStorage.getItem("gen_last_" + G.code) || "null"); if (last) { $("lastMsg").textContent = "這台上次檢查：" + last; $("lastMsg").classList.remove("hidden"); } } catch (e) {}
+    show("vScan"); paint(); flush();
+  }
+  $("btnAllOk").onclick = function () { CONFIG.items.forEach(function (it) { if (!ST[it.no]) ST[it.no] = "ok"; }); paint(); };
+  $("btnSend").onclick = async function () {
+    var who = $("who").value.trim(), err = $("scanErr"), d = $("chkDate").value;
+    err.classList.add("hidden");
+    if (!who) { err.textContent = "請填寫檢查人員。"; err.classList.remove("hidden"); $("who").focus(); return; }
+    if (!d) { err.textContent = "請選擇檢查日期。"; err.classList.remove("hidden"); return; }
+    if (missing().length) return updateSend();
+    try { localStorage.setItem("gen_inspector", who); } catch (e) {}
+    var bad = CONFIG.items.filter(function (it) { return ST[it.no] === "bad"; }), na = CONFIG.items.filter(function (it) { return ST[it.no] === "na"; });
+    var now = new Date(), rec = {
+      "提交時間": ymd(now) + " " + hm(now) + ":" + p2(now.getSeconds()), "日期": d, "設備代碼": G.code, "設備": G.name, "部門": G.dept,
+      "結果": bad.length ? "有異常" : "全部正常",
+      "異常項目": bad.map(function (it) { return it.no; }).join("、"),
+      "改善措施": bad.map(function (it) { return it.no + "：" + String(FX[it.no]).trim(); }).join("；"),
+      "不適用項目": na.map(function (it) { return it.no; }).join("、"),
+      "檢查人": who
+    };
+    CONFIG.items.forEach(function (it) { (it.meas || []).forEach(function (m) { rec[m.k] = ST[it.no] === "na" ? "" : (MV[m.k] || ""); }); });
+    $("btnSend").disabled = true; $("sendSub").textContent = "送出中…";
+    var queued = false;
+    if (!CONFIG.saveApi) queued = true; else { try { await post(CONFIG.saveApi, rec); } catch (e) { queued = true; } }
+    if (queued) { var q = qGet(); q.push(rec); qSet(q); }
+    try { localStorage.setItem("gen_last_" + G.code, d + "（" + who + "）" + (bad.length ? "，異常 " + bad.length + " 項" : "，全部正常")); } catch (e) {}
+    $("doneT").textContent = bad.length ? "已送出（有 " + bad.length + " 項異常）" : "已送出，全部正常";
+    $("doneS").textContent = G.name + "｜" + d + "｜" + who + (queued ? "｜網路不穩，已先存在手機，下次打開會自動補送。" : "");
+    show("vDone");
+  };
+
+  /* ---------- 紀錄 ---------- */
+  var ROWS = [], SIGNS = {};
+  function pick(o, k) { var v = o[k]; return v == null ? "" : String(v).trim(); }
+  function normDate(v) {
+    var s = String(v || "").trim(), m;
+    if (/^\d+(\.\d+)?$/.test(s) && +s > 30000) { var x = new Date(Math.round((+s - 25569) * 86400000)); return x.getUTCFullYear() + "-" + p2(x.getUTCMonth() + 1) + "-" + p2(x.getUTCDate()); }
+    if ((m = s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))) return m[1] + "-" + p2(m[2]) + "-" + p2(m[3]);
+    if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))) return m[3] + "-" + p2(m[1]) + "-" + p2(m[2]);
+    return "";
+  }
+  function loadRows(data) {
+    var arr = Array.isArray(data) ? data : (data && (data.value || data.body && data.body.value || data.rows)) || [];
+    ROWS = []; SIGNS = {};
+    arr.forEach(function (o) {
+      var r = { t: pick(o, "提交時間"), d: normDate(pick(o, "日期")), code: pick(o, "設備代碼").toUpperCase(), dept: pick(o, "部門"), res: pick(o, "結果"),
+        bad: pick(o, "異常項目"), fix: pick(o, "改善措施"), na: pick(o, "不適用項目"), who: pick(o, "檢查人"), raw: o };
+      if (r.res === "主管簽核") { var k = r.dept + "|" + pick(o, "異常項目").slice(0, 7); if (!SIGNS[k] || r.t < SIGNS[k].t) SIGNS[k] = { who: r.who, d: r.d, t: r.t }; return; }
+      if (r.d && r.code) ROWS.push(r);
+    });
+  }
+  /* 該台該月的最後一筆 */
+  function recOf(code, ym) { var best = null; ROWS.forEach(function (r) { if (r.code === code.toUpperCase() && r.d.slice(0, 7) === ym && (!best || r.d > best.d || (r.d === best.d && r.t > best.t))) best = r; }); return best; }
+  function curYm() { var d = new Date(); return d.getFullYear() + "-" + p2(d.getMonth() + 1); }
+  function paintYear() {
+    var y = $("yr").value, cur = curYm(), h = "<thead><tr><th style='text-align:left'>發電機</th>";
+    for (var m = 1; m <= 12; m++) h += "<th>" + m + "月</th>";
+    h += "</tr></thead><tbody>";
+    CONFIG.gens.forEach(function (g) {
+      h += "<tr><td class='nm'>" + esc(g.name) + "</td>";
+      for (var m2 = 1; m2 <= 12; m2++) {
+        var ym = y + "-" + p2(m2), r = recOf(g.code, ym), cls = ym === cur ? " class='cur'" : "", c;
+        if (r) c = "<span class='pill " + (r.res === "有異常" ? "bad" : "ok") + "' title='" + esc(r.d + " " + r.who) + "'>" + (r.res === "有異常" ? "✕ " : "✓ ") + (+r.d.slice(8)) + "日</span>";
+        else if (ym === cur) c = "<span class='pill wait'>待檢</span>";
+        else if (ym < cur && ym >= CONFIG.startMonth) c = "<span class='pill miss'>未檢</span>";
+        else c = "";
+        h += "<td" + cls + " data-ym='" + ym + "' style='cursor:pointer'>" + c + "</td>";
+      }
+      h += "</tr>";
+    });
+    $("yGrid").innerHTML = h + "</tbody>";
+    Array.prototype.forEach.call(document.querySelectorAll("#yGrid td[data-ym]"), function (td) { td.onclick = function () { $("mon").value = td.dataset.ym; paintSign(); }; });
+  }
+  function signDept() { return CONFIG.gens[0].dept; }
+  function paintSign() {
+    var ym = $("mon").value, dp = signDept(), st = $("signState"), f = $("signForm"), sg = SIGNS[dp + "|" + ym];
+    st.className = ""; f.classList.add("hidden"); $("signMsg").classList.add("hidden");
+    if (sg) { st.className = "sok"; st.textContent = "✔ " + ym + " 已由 " + sg.who + " 於 " + sg.t.slice(0, 16) + " 完成電子簽核"; return; }
+    if (ym >= curYm()) { st.textContent = ym + "：月份結束後才能簽核。"; return; }
+    if (ym < CONFIG.startMonth) { st.textContent = ym + " 在系統啟用以前，請以紙本 TB4305 簽核存查。"; return; }
+    if (!canSign(dp)) { st.textContent = ym + "：尚未簽核，請由" + dp + "主管登入後簽核。"; return; }
+    st.textContent = ym + "：尚未簽核。請先下載 PDF 看過再簽核。"; $("sgName").value = ME.name; f.classList.remove("hidden");
+  }
+  $("btnSign").onclick = async function () {
+    var ym = $("mon").value, dp = signDept(), m = $("signMsg"), now = new Date();
+    if (!canSign(dp)) return paintSign();
+    var rec = { "提交時間": ymd(now) + " " + hm(now) + ":" + p2(now.getSeconds()), "日期": ymd(now), "設備代碼": "SIGN-" + ym, "設備": "主管簽核", "部門": dp,
+      "結果": "主管簽核", "異常項目": ym, "改善措施": "電子簽核：" + ME.name + "（工號 " + (ME.empId || "-") + (ME.dept !== dp ? "，" + ME.dept : "") + "）", "不適用項目": "", "檢查人": ME.name };
+    $("btnSign").disabled = true;
+    try { await post(CONFIG.saveApi, rec); SIGNS[dp + "|" + ym] = { who: ME.name, d: rec["日期"], t: rec["提交時間"] }; paintSign(); }
+    catch (e) { m.className = "msg err"; m.textContent = "簽核沒有送出（" + (e.message || e) + "）"; m.classList.remove("hidden"); }
+    $("btnSign").disabled = false;
+  };
+  async function loadRec() {
+    var m = $("recMsg"); m.className = "msg info"; m.textContent = "讀取中…"; m.classList.remove("hidden");
+    if (!CONFIG.readApi) { m.className = "msg warn"; m.textContent = "尚未設定讀取流程網址（CONFIG.readApi）。"; paintYear(); paintSign(); return; }
+    try { loadRows(await post(CONFIG.readApi, {})); m.classList.add("hidden"); }
+    catch (e) { m.className = "msg err"; m.textContent = "讀取失敗：" + (e.message || e); }
+    paintYear(); paintSign();
+  }
+  function initRec() {
+    if (!ME) { $("gateLink").href = CONFIG.portal; show("vGate"); return; }
+    var y0 = new Date().getFullYear(), sel = $("yr");
+    for (var y = y0; y >= 2026; y--) { var o = document.createElement("option"); o.value = o.textContent = y; sel.appendChild(o); }
+    var d = new Date(); d.setMonth(d.getMonth() - 1); $("mon").value = d.getFullYear() + "-" + p2(d.getMonth() + 1);
+    if (!isAdmin()) { $("btnRaw").classList.add("hidden"); $("btnQrPage").classList.add("hidden"); }
+    sel.onchange = paintYear; $("mon").onchange = paintSign; $("btnLoad").onclick = loadRec;
+    show("vRec"); loadRec();
+  }
+
+  /* ---------- PDF（一台一頁，ETB4305 格式） ---------- */
+  function resOf(r, it) {
+    var o = r.raw, bad = splitNos(r.bad), na = splitNos(r.na), s = na.indexOf(it.no) >= 0 ? "na" : bad.indexOf(it.no) >= 0 ? "bad" : "ok";
+    var vals = {}; (it.meas || []).forEach(function (m) { vals[m.k] = pick(o, m.k); });
+    var mt = s === "na" ? "" : measText(it, vals);
+    return { s: s, mark: s === "na" ? "— 不適用" : s === "bad" ? "✕ 異常" : "✔ 正常", meas: mt, fix: fixOf(r.fix, it.no) };
+  }
+  function splitNos(s) { return String(s || "").split(/[、,，\s]+/).filter(Boolean).map(Number); }
+  function fixOf(s, no) { var out = ""; String(s || "").split(/[；;]/).forEach(function (p) { var m = p.match(/^\s*(\d+)[：:]\s*(.*)$/); if (m && +m[1] === no) out = m[2]; }); return out; }
+  function pageHtml(g, ym, r, sg) {
+    var d = r ? r.d.split("-") : ["", "", ""];
+    var h = "<section class='pg'><div class='ph'><img src='" + document.querySelector(".plate img").src + "'><div><b>發電機每月檢查紀錄表</b><span>" + esc(CONFIG.company) + "</span></div>" +
+      "<div class='pm'>檢查日期：" + (r ? d[0] + " 年 " + (+d[1]) + " 月 " + (+d[2]) + " 日" : ym.slice(0, 4) + " 年 " + (+ym.slice(5)) + " 月　　日") + "</div></div>" +
+      "<div class='pu'>設備：" + esc(g.name) + "　負責部門：" + esc(g.dept) + (g.note ? "　備註：" + esc(g.note) : "") + "</div>" +
+      "<table class='pt'><thead><tr><th style='width:9mm'>項次</th><th>檢查項目</th><th style='width:32mm'>檢查方法</th><th style='width:50mm'>檢查結果</th><th style='width:48mm'>依檢查結果應採取改善措施之內容</th></tr></thead><tbody>";
+    CONFIG.items.forEach(function (it) {
+      var x = r ? resOf(r, it) : null;
+      h += "<tr><td>" + it.no + "</td><td class='l'>" + esc(it.name) + "</td><td>" + esc(it.how) + "</td><td class='l " + (x && x.s === "bad" ? "x" : "") + "'>" +
+        (x ? esc(x.mark) + (x.meas ? "<br><small>" + esc(x.meas) + "</small>" : "") : (r ? "" : "")) + "</td><td class='l'>" + (x ? esc(x.fix) : "") + "</td></tr>";
+    });
+    h += "</tbody></table><div class='pn'>注意事項：1.檢查結果應詳實紀錄。2.✔＝正常，✕＝異常(改善措施見右欄)，—＝不適用(本機未安裝此設備)。" + (r ? "" : "<b style='color:#c00000'>　本月無檢查紀錄。</b>") + "</div>" +
+      "<div class='ps'><div class='sg'><span>主管：</span><i>" + (sg ? esc(sg.who) + "（電子簽核）" : "") + "</i><span>日期：</span><i class='s'>" + (sg ? sg.d : "") + "</i>" +
+      "<span>檢查人員：</span><i>" + (r ? esc(r.who) : "") + "</i></div><div class='cd'>" + esc(CONFIG.formCode) + "</div></div></section>";
+    return h;
+  }
+  $("btnPdf").onclick = function () {
+    var ym = $("mon").value; if (!ym) return;
+    var sg = SIGNS[signDept() + "|" + ym], w = window.open("", "_blank");
+    if (!w) { alert("瀏覽器擋住了新視窗，請允許彈出視窗後再試。"); return; }
+    var css = "@page{size:A4 portrait;margin:0}*{box-sizing:border-box}body{margin:0;font-family:'標楷體','DFKai-SB','BiauKai',serif;color:#000}" +
+      ".pg{padding:10mm 10mm 8mm;height:297mm;overflow:hidden;page-break-after:always}.ph{display:flex;align-items:center;gap:10px;border-bottom:2px solid #14532d;padding-bottom:4px}" +
+      ".ph img{height:9mm}.ph b{font-size:17pt;display:block;font-weight:normal;white-space:nowrap}.ph span{font-size:9pt;color:#444}.pm{margin-left:auto;font-size:11pt;white-space:nowrap}.pu{font-size:11pt;margin:5px 0}" +
+      ".pt{width:100%;border-collapse:collapse;font-size:10pt;table-layout:fixed}.pt th,.pt td{border:1px solid #333;padding:2px 4px;text-align:center;height:8mm;font-weight:normal}" +
+      ".pt th{background:#e7eee9;height:9mm}.pt td.l{text-align:left}.pt td.x{color:#c00000}.pt small{font-size:8.5pt;color:#333}" +
+      ".pn{font-size:9pt;margin-top:4px;line-height:1.5}.ps{display:flex;align-items:flex-end;gap:12px;margin-top:8px;font-size:11pt}.sg{display:flex;align-items:flex-end;gap:4px;margin-left:auto}" +
+      ".sg i{display:inline-block;min-width:36mm;border-bottom:1px solid #000;height:7mm;font-style:normal;text-align:center;line-height:7mm;white-space:nowrap}.sg i.s{min-width:24mm}.sg span{margin-left:8px}.cd{font-size:9pt}" +
+      "@media screen{body{background:#eee}.pg{background:#fff;width:210mm;margin:10px auto;box-shadow:0 2px 8px rgba(0,0,0,.2)}}";
+    var body = CONFIG.gens.map(function (g) { return pageHtml(g, ym, recOf(g.code, ym), sg); }).join("");
+    w.document.write("<!DOCTYPE html><html lang='zh-Hant'><head><meta charset='UTF-8'><title>ETB4305_發電機每月檢查紀錄表_" + ym + "</title><style>" + css + "</style></head><body>" + body + "<script>setTimeout(function(){window.print()},400)<\/script></body></html>");
+    w.document.close();
+  };
+  /* 明細 Excel（純資料，給管理部門） */
+  function loadXlsx() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"; s.onload = function () { ok(window.XLSX); }; s.onerror = no; document.head.appendChild(s); });
+  }
+  $("btnRaw").onclick = async function () {
+    var X = await loadXlsx(), heads = ["提交時間", "日期", "設備代碼", "設備", "部門", "結果", "異常項目", "改善措施", "不適用項目"];
+    CONFIG.items.forEach(function (it) { (it.meas || []).forEach(function (m) { heads.push(m.k); }); }); heads.push("檢查人");
+    var aoa = [heads].concat(ROWS.map(function (r) { return heads.map(function (h) { return pick(r.raw, h); }); }));
+    var wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(aoa), "發電機點檢明細"); X.writeFile(wb, "發電機點檢明細_" + $("yr").value + ".xlsx");
+  };
+
+  /* ---------- QR Code ---------- */
+  function initQr() {
+    if (!isAdmin()) { $("gateLink").href = CONFIG.portal; show("vGate"); return; }
+    show("vQr");
+    var go = function () {
+      if (!window.qrcode) return setTimeout(go, 200);
+      var box = $("qrs"); box.textContent = "";
+      CONFIG.gens.forEach(function (g) {
+        var q = window.qrcode(0, "M"); q.addData(CONFIG.pageUrl + "?g=" + encodeURIComponent(g.code)); q.make();
+        var d = document.createElement("div"); d.className = "qr";
+        d.innerHTML = "<h3>⚡ 發電機每月點檢</h3><b>" + esc(g.name) + "</b><div class='im'>" + q.createImgTag(6, 8) + "</div><div class='d'>每月檢查一次，掃描後逐項填寫</div>";
+        box.appendChild(d);
+      });
+    };
+    go();
+  }
+
+  var Q = new URLSearchParams(location.search), code = Q.get("g"), view = Q.get("view");
+  if (code) initScan(code); else if (view === "qr") initQr(); else initRec();
+})();
+</script>
+</body>
+</html>
