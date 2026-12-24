@@ -27,6 +27,19 @@
       mail:   "https://claude.ai/artifact/MsV4qyhg33SXRRcZ6c3Ddw",   // 管理部：掛號信簽收簿
       patrol: "https://amyjacky1938-star.github.io/Jarllytec_EHS/patrol.html"    // 廠區衛生巡查（巡查限勞安室／管理部／集團管理處；缺失回覆所有部門）
     },
+    /* 首頁「待我簽核」：從各系統讀資料，列出登入者有權簽、但還沒簽的項目
+       showDepts：只有這些部門的人首頁會出現（留空＝有簽核權限的人都看得到）
+       supervisors：再限定工號，例如 ["200111"]（留空＝不限） */
+    pending: {
+      showDepts: ["集團管理處"],
+      supervisors: [],
+      proxyDepts: ["集團管理處"],
+      power:  { api: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/00/workflows/2adfe53cd0014f73b17a40d98bbc008d/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=5n94VtFOigvuWu838oqj-1fn2IDijONKnbweQd67tsY", start: "2026-12-18",
+                depts: ["品保部","業務一處","專案開發部","品質中心","資材部","製造一部","製造二部","製造三部","管理部","研發一部","研發二部","研發四部","光纖部"] },
+      gen:    { api: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/11/workflows/b397730f671d478bb8477539a89d394d/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=jUlLdOKhmYZczSPS1uPji-1x-Xt8j-IdREo9CWQSjms", start: "2026-12-01", dept: "管理部" },
+      car:    { api: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/30/workflows/d53df259f39342b88cc89d94989921ec/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=Uer_LmriJBA6FLbiAVcHX9cGzGQHwrrU6Ii4OgsoUY4", start: "2026-12-24", dept: "管理部" },
+      patrol: { api: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/20/workflows/987155b1e75d4c94aa14d2995741b284/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=Vsw8w4LstZLeF48ySl1BSa7YmG_4HpUzA6pM-yPDDw0", depts: ["勞安室","管理部","集團管理處"] }
+    },
     /* 工號＋PIN 登入：貼上「平台登入」Power Automate 流程的 HTTP 網址。留空 "" ＝維持原本填姓名的方式 */
     loginApi: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/25/workflows/03898661c5334118bf8b5c972e3416ad/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=5cnVxK5XWdAqCKBdxv2lG9dDxbQRA7HHXPnZdAA0mIU",
     /* false＝試用中：只有網址加 ?pintest 才用工號登入，其他人照舊；測試沒問題再改成 true 正式啟用 */
@@ -38,6 +51,7 @@
             "集團管理處","集團人資處","集團資訊處","集團財務處","集團業務中心","專案開發部","工程部","品保部","專利商標部","資材部",
             "品質中心","總經理室","永續發展部"]
   };
+  window.__EHS_CFG = CONFIG;
 </script>
 <style>
   :root {
@@ -181,6 +195,12 @@
     .hello { margin-bottom: 6px; }
   }
   .tile.off { opacity: .55; }
+  .pend { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 16px; padding: 14px 16px; margin: 4px 0 14px; }
+  .pend h4 { margin: 0 0 8px; font-size: 15px; color: #9a3412; display: flex; align-items: center; gap: 8px; }
+  .pend h4 .n { background: #ea580c; color: #fff; border-radius: 99px; font-size: 12px; padding: 1px 8px; }
+  .pend a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin-top: 6px; background: #fff; border: 1px solid #fde4cc; border-radius: 12px; color: inherit; text-decoration: none; font-size: 14px; }
+  .pend a b { font-size: 14px; white-space: nowrap; } .pend a span { flex: 1; color: #57534e; min-width: 0; } .pend a i { font-style: normal; color: #ea580c; font-weight: 800; white-space: nowrap; }
+  .pend .lo { font-size: 13px; color: #9a3412; }
   .tile.off small { color: var(--muted); }
   footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 28px; }
 
@@ -526,6 +546,7 @@
       <span><button type="button" class="linkbtn hidden" id="chgPin" data-t="chgT">修改 PIN</button>
       <button type="button" class="linkbtn" id="switchUser" data-t="switch">切換使用者</button></span>
     </div>
+    <div id="pendBox" class="pend hidden" aria-live="polite"></div>
 
     <h3 class="cat" data-t="catOnsite">現場點檢</h3>
     <div class="grid g3">
@@ -2331,6 +2352,7 @@ function loadOneDriveImage(imgElementId, fileName) {
     $("catAdmin").classList.toggle("hidden", !["tHealth", "tPaper", "tMail"].some(function (id) { return !$(id).classList.contains("hidden"); }));
     $("signin").classList.add("hidden"); $("home").classList.remove("hidden");
     setTimeout(function () { if (window.recPrefetch) window.recPrefetch(); }, 300);   /* 背景先讀消防資料 */
+    setTimeout(function () { if (window.loadPending) window.loadPending(u); }, 100);
   }
 
   /* ===== 工號＋PIN 登入（CONFIG.loginApi 有填才啟用） ===== */
@@ -4004,6 +4026,74 @@ if ("serviceWorker" in navigator) { window.addEventListener("load", function () 
   });
   count(); setTimeout(count, 300); setTimeout(count, 1500);
   try { var mo = new MutationObserver(count); Array.prototype.forEach.call(document.querySelectorAll(".tile"), function (t) { mo.observe(t, { attributes: true, attributeFilter: ["class"] }); }); } catch (e) {}
+})();
+</script>
+<script>
+/* ===== 首頁「待我簽核」 ===== */
+(function () {
+  function P() { return (window.__EHS_CFG && window.__EHS_CFG.pending) || null; }
+  function p2(n) { return String(n).padStart(2, "0"); }
+  function curYm() { var d = new Date(); return d.getFullYear() + "-" + p2(d.getMonth() + 1); }
+  function monthsFrom(start) { var out = [], y = +start.slice(0, 4), m = +start.slice(5, 7), end = curYm(); while (true) { var ym = y + "-" + p2(m); if (ym >= end) break; out.push(ym); m++; if (m > 12) { m = 1; y++; } } return out; }
+  function pick(o, k) { var v = o[k]; return v == null ? "" : String(v).trim(); }
+  function rowsOf(d) { return Array.isArray(d) ? d : (d && (d.value || d.body && d.body.value || d.rows)) || []; }
+  function read(api) {
+    return fetch(api, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(rowsOf);
+  }
+  function signsOf(rows, monthKey) {
+    var S = {};
+    rows.forEach(function (o) { if (pick(o, "結果") === "主管簽核") S[pick(o, "部門") + "|" + pick(o, monthKey).slice(0, 7)] = 1; });
+    return S;
+  }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  window.loadPending = function (u) {
+    var C = P(), box = document.getElementById("pendBox"), L = (window.__EHS_CFG && window.__EHS_CFG.links) || {};
+    if (!C || !u || !box) return;
+    box.classList.add("hidden"); box.innerHTML = "";
+    var me = String(u.empId || ""), proxy = (C.proxyDepts || []).indexOf(u.dept) >= 0;
+    if ((C.showDepts || []).length && C.showDepts.indexOf(u.dept) < 0) return;
+    if ((C.supervisors || []).length && C.supervisors.indexOf(me) < 0) return;
+    function can(dept) { return proxy || u.dept === dept; }
+    var jobs = [], items = [];
+    /* 水電：每個部門每月 */
+    var myPower = (C.power && C.power.api && L.power) ? C.power.depts.filter(can) : [];
+    if (myPower.length) jobs.push(read(C.power.api).then(function (rows) {
+      var S = signsOf(rows, "異常項目");
+      monthsFrom(C.power.start).forEach(function (ym) {
+        var miss = myPower.filter(function (d) { return !S[d + "|" + ym]; });
+        if (miss.length) items.push({ k: "水電點檢", d: ym + "　" + (miss.length > 3 ? miss.slice(0, 3).join("、") + " 等 " + miss.length + " 個部門" : miss.join("、")), h: L.power + "?view=records&mon=" + ym + (miss.length === 1 ? "&dept=" + encodeURIComponent(miss[0]) : ""), s: ym });
+      });
+    }));
+    /* 發電機、公務車：管理部每月 */
+    [["gen", "發電機點檢"], ["car", "公務車點檢"]].forEach(function (x) {
+      var c = C[x[0]]; if (!c || !c.api || !L[x[0]] || !can(c.dept)) return;
+      jobs.push(read(c.api).then(function (rows) {
+        var S = signsOf(rows, "異常項目");
+        monthsFrom(c.start).forEach(function (ym) { if (!S[c.dept + "|" + ym]) items.push({ k: x[1], d: ym + "　" + c.dept, h: L[x[0]] + "?mon=" + ym, s: ym }); });
+      }));
+    });
+    /* 廠區衛生巡查：待簽核的巡查紀錄（自己巡的不能自己簽） */
+    if (C.patrol && C.patrol.api && L.patrol && (C.patrol.depts || []).indexOf(u.dept) >= 0) jobs.push(read(C.patrol.api).then(function (rows) {
+      var by = {};
+      rows.slice().sort(function (a, b) { return pick(a, "時間") < pick(b, "時間") ? -1 : 1; }).forEach(function (o) {
+        var id = pick(o, "巡查編號"), t = pick(o, "類型"); if (!id) return;
+        var r = by[id] || (by[id] = { st: "", prev: "", by: "", plant: "", date: "", dept: "" });
+        if (t === "巡查") { r.st = "pending"; r.by = pick(o, "工號"); r.plant = pick(o, "廠區"); r.date = pick(o, "巡查日期"); r.dept = pick(o, "權責單位"); }
+        else if (t === "退回") r.st = "returned";
+        else if (t === "簽核") r.st = "approved";
+        else if (t === "刪除") { r.prev = r.st; r.st = "deleted"; }
+        else if (t === "復原") r.st = r.prev && r.prev !== "deleted" ? r.prev : "pending";
+      });
+      Object.keys(by).forEach(function (id) { var r = by[id]; if (r.st === "pending" && r.by !== me) items.push({ k: "廠區衛生巡查", d: String(r.date).slice(0, 10) + "　" + r.plant + "　" + r.dept, h: L.patrol + "?id=" + encodeURIComponent(id) + "#records", s: String(r.date) }); });
+    }));
+    if (!jobs.length) return;
+    box.innerHTML = "<p class='lo'>正在查詢待簽核項目…</p>"; box.classList.remove("hidden");
+    Promise.all(jobs.map(function (j) { return j.catch(function () { return null; }); })).then(function () {
+      if (!items.length) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+      items.sort(function (a, b) { return a.s < b.s ? -1 : 1; });
+      box.innerHTML = "<h4>✍️ 待我簽核 <span class='n'>" + items.length + "</span></h4>" + items.map(function (x) { return "<a href='" + esc(x.h) + "'><b>" + esc(x.k) + "</b><span>" + esc(x.d) + "</span><i>去簽核 ›</i></a>"; }).join("");
+    });
+  };
 })();
 </script>
 </body>

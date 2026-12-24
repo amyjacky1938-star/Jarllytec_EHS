@@ -440,6 +440,7 @@ const CONFIG = {
     for (var y = y0; y >= 2026; y--) { var o = document.createElement("option"); o.value = o.textContent = y; sel.appendChild(o); }
     var d = new Date(); d.setMonth(d.getMonth() - 1); $("mon").value = d.getFullYear() + "-" + p2(d.getMonth() + 1);
     if (!isAdmin()) { $("btnRaw").classList.add("hidden"); $("btnQrPage").classList.add("hidden"); }
+    var QS = new URLSearchParams(location.search); if (/^\d{4}-\d{2}$/.test(QS.get("mon") || "")) { $("mon").value = QS.get("mon"); sel.value = QS.get("mon").slice(0, 4); }
     sel.onchange = paintYear; $("mon").onchange = paintSign; $("btnLoad").onclick = loadRec;
     show("vRec"); loadRec();
   }

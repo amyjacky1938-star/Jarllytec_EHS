@@ -357,6 +357,9 @@ function build() {
   ALL = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return String(b.date + b.createdAt).localeCompare(String(a.date + a.createdAt)); });
   RECS = ALL.filter(function (r) { return r.status !== "deleted"; }); DEL = ALL.filter(function (r) { return r.status === "deleted"; });
   renderRecs();
+  /* 從平台「待我簽核」點進來：直接打開那筆紀錄 */
+  var qid = new URLSearchParams(location.search).get("id");
+  if (qid && !window.__openedQ && ALL.some(function (r) { return r.id === qid; })) { window.__openedQ = 1; openRec(qid); }
 }
 async function load() {
   var m = $("recMsg");

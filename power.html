@@ -818,6 +818,8 @@ const CONFIG = {
     var d = new Date(); $("mon").value = d.getFullYear() + "-" + p2(d.getMonth() + 1);
     var deps = []; CONFIG.areas.forEach(function (a) { if (a.dept && deps.indexOf(a.dept) < 0) deps.push(a.dept); });
     deps.forEach(function (x) { var o = document.createElement("option"); o.value = o.textContent = x; $("fDept").appendChild(o); });
+    /* 從平台「待我簽核」點進來：帶入月份／部門 */
+    var QS = new URLSearchParams(location.search); if (/^\d{4}-\d{2}$/.test(QS.get("mon") || "")) $("mon").value = QS.get("mon"); if (QS.get("dept") && deps.indexOf(QS.get("dept")) >= 0) $("fDept").value = QS.get("dept");
     if (isAdmin()) { if (deps.indexOf(ME.dept) >= 0) $("fDept").value = ME.dept; $("btnBackOpen").classList.remove("hidden"); }
     else {
       /* 一般同仁：全部區域都看得到；下載只限自己部門，不能匯出明細、不能印 QR Code */

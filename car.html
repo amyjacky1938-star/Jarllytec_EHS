@@ -478,6 +478,7 @@ const CONFIG = {
   function initRec() {
     if (!ME) { $("gateLink").href = CONFIG.portal; show("vGate"); return; }
     $("mon").value = curYm();
+    var QS = new URLSearchParams(location.search); if (/^\d{4}-\d{2}$/.test(QS.get("mon") || "")) $("mon").value = QS.get("mon");
     if (!isAdmin()) { $("btnRaw").classList.add("hidden"); $("btnQrPage").classList.add("hidden"); }
     $("mon").onchange = function () { paintYear(); paintSign(); }; $("btnLoad").onclick = loadRec;
     show("vRec"); loadRec();
