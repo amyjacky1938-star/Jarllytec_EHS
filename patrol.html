@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>廠區衛生巡查｜兆利 EHS</title>
+<meta name="theme-color" content="#1f3b8c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="廠區巡查">
+<link rel="apple-touch-icon" href="https://amyjacky1938-star.github.io/Jarllytec_EHS/icon-192.png">
+<script>
+/* ===== 設定區：只需要改這裡 ===== */
+const CONFIG = {
+  /* Power Automate「廠區巡查-寫入」流程（會一併把照片存到 OneDrive） */
+  saveApi: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/25/workflows/2daf0198e8d54668ba88b3247cf531d7/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=ImlsJZ57vwmv-UumXciu90-iSjCf-LP3aQFMsVSVhe4",
+  /* Power Automate「廠區巡查-讀取」流程 */
+  readApi: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/20/workflows/987155b1e75d4c94aa14d2995741b284/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=Vsw8w4LstZLeF48ySl1BSa7YmG_4HpUzA6pM-yPDDw0",
+  /* 平台原本的「下載檔案」流程（平面圖用的那個），用來讀回照片 */
+  fileApi: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/92b8d989449d4f70983d1365e3c4c3d8/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=xnVNjU5EcnH8a9uu2_zYO7cvQGJe2mNh7rupl-2mvwQ",
+  portal: "https://amyjacky1938-star.github.io/Jarllytec_EHS/",
+  company: "兆利科技工業股份有限公司",
+  formName: "廠區衛生巡查紀錄表",
+  formCode: "",
+  plants: ["J1", "J2", "J3"],
+  /* 可以巡查（填表）的部門 */
+  inspectDepts: ["勞安室", "管理部", "集團管理處"],
+  /* 管理權限：可確認改善結案、改期限、刪除／復原、匯出 */
+  adminDepts: ["勞安室", "管理部", "集團管理處"],
+  /* 各廠區簽核主管（填工號）。某廠區留空＝可巡查部門的人都能簽（檢查人員本人除外） */
+  managers: { J1: [], J2: [], J3: [] },
+  /* 預設改善期限（天） */
+  days: 7,
+  /* 測試用：允許簽核自己送出的單（正式使用請維持 false） */
+  allowSelf: false,
+  depts: ["勞安室","管理部","製造一部","製造二部","製造三部","光纖部","研發一部","研發二部","研發三部","研發四部","集團管理處","集團人資處","集團資訊處","集團財務處","集團業務中心","專案開發部","工程部","品保部","專利商標部","資材部","品質中心","總經理室","永續發展部","業務一處"],
+  items: [
+    ["消防安全", "警衛室火警授信總機電源開關及廣播系統是否正常，且無異常警報音？"], ["消防安全", "消防泵浦電源與指示燈是否正常？消防管線是否破損？"], ["消防安全", "滅火設備、逃生設備前是否無障礙物及確實每月點檢？"], ["消防安全", "避難指示燈、緊急照明燈功能是否正常？"], ["消防安全", "「常閉式」防火門是否維持常閉狀態，並且通道無障礙物阻擋？"], ["消防安全", "「常開式」防火門之傳感器是否正常運作，並且通道無障礙物阻擋？"], ["消防安全", "疏散路線圖是否符合現況？緩降機具狀況是否正常？"], ["消防安全", "是否定期更新廠區H卡資訊？"], ["消防安全", "周圍是否有異常火源或煙味？"], ["消防安全", "其他違反消防規定相關事項？"],
+    ["化學品管理", "是否建立完整之危害性化學品清單與相容表，並符合現況？"], ["化學品管理", "化學品是否有依法規標示？"], ["化學品管理", "化學品使用、貯存現場是否提供安全資料表(SDS)?"], ["化學品管理", "化學物品是否混放?(如酸鹼混放、氧化與易燃物質混放)"], ["化學品管理", "化學洩漏處理車是否正常運作並確實檢點紀錄?"], ["化學品管理", "未使用之化學品容器是否加蓋？"], ["化學品管理", "化學品之容器標示、安全資料表是否依作業需求，提供作業勞工能了解之外文?"], ["化學品管理", "化學容器或儲存桶是否無洩漏並放置在防漏設備上？"], ["化學品管理", "其他違反化學品管理事項?"],
+    ["安全防護設備及器具", "是否依作業型態提供合適、充足之防護具、防護設備"], ["安全防護設備及器具", "是否建立「個人防護具庫存及領用紀錄表(TB3301)」，並落實紀錄?"], ["安全防護設備及器具", "人員是否依作業區現場規定配戴個人防護具？"], ["安全防護設備及器具", "是否於非作業期間，妥善收納個人防護設備?"], ["安全防護設備及器具", "是否落實檢點沖身洗眼器，維持功能的有效性？"], ["安全防護設備及器具", "其他機械設備有無落實檢點，安全裝置是否有無異常?"],
+    ["用電管理", "公共區域電線與插座外觀是否損傷？"], ["用電管理", "有用水之電器設備是否有設接地線或漏電斷路器？"], ["用電管理", "電器設備之插頭、電線有無老舊、生鏽或外皮剝落等狀況?"], ["用電管理", "廠區配電板、配電箱有無異常（含溫度）？"], ["用電管理", "未使用之電器插頭是否拔掉?"], ["用電管理", "其他違反用電安全事項?"],
+    ["環保管理", "廢棄物是否分類存放，降低存放區之危險性?"], ["環保管理", "廢棄物貯存空間容器(排水孔)是否正常?有無洩漏?"], ["環保管理", "有害事業廢棄物有無專用回收桶及回收區?"], ["環保管理", "飲水設備是否定期檢點?"], ["環保管理", "廠區內有無漏水狀況?"], ["環保管理", "雨污水放流口標示是否符合法規及雨水溝無不明排放？"], ["環保管理", "有無垃圾、雜物、廢棄物未經申請隨意放置公共區域情形?"],
+    ["供應商管理", "現場施工是否依規定填寫施工申請單並進行危害告知？"], ["供應商管理", "特殊危害施工作業是否提出申請且核准？"], ["供應商管理", "承攬商是否依規定佩戴適當之個人防護具？"], ["供應商管理", "承攬商是否有其他違反法規之情事？"],
+    ["其他管理事項", "餐廳是否留有食物檢體(留存檢體是否符合規範)並定期清潔消毒？食物儲存設備有無異常？"], ["其他管理事項", "佈告欄是否定期更新維護?"], ["其他管理事項", "廠區監視器回放是否正常?（確認硬碟有無損毀）"], ["其他管理事項", "廠區倉庫有無堆放不明來源物品？（未張貼所屬單位、數量及時間等）"], ["其他管理事項", "提供外籍勞工之環境及安全衛生宣導是否有母語標示？"], ["其他管理事項", "有無其他7S查檢缺失事項?"]
+  ]
+};
+</script>
+<style>
+  :root { --bg:#f3f5f9; --ink:#151a26; --mute:#5d6577; --line:#dfe3ec; --soft:#eef1f7; --blue:#1f3b8c; --blue2:#2d4fb3; --okBg:#eef2fc;
+          --red:#d4202f; --redBg:#fff1f2; --warn:#7a5300; --warnBg:#fff4d6; --ok:#15803d; --okSoft:#dcefe3; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.55; }
+  [hidden], .hidden { display: none !important; }
+  header { background: var(--blue); color: #fff; padding: 14px 16px 0; }
+  .hrow { max-width: 960px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; row-gap: 8px; }
+  .plate { background: #fff; border-radius: 10px; padding: 5px 9px; display: flex; }
+  .plate img { height: 26px; width: auto; display: block; }
+  .brand h1 { margin: 0; font-size: 18px; } .brand p { margin: 1px 0 0; font-size: 12px; opacity: .85; }
+  @media (max-width: 560px) { .hrow { align-items: flex-start; } .brand > div:last-child { flex-basis: 100%; } .plate img { height: 22px; } }
+  a.home { color: #fff; text-decoration: none; font-size: 13px; font-weight: 800; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 6px 12px; white-space: nowrap; flex: none; }
+  nav.tabs { max-width: 960px; margin: 12px auto 0; display: flex; gap: 4px; }
+  nav.tabs a { color: #fff; text-decoration: none; padding: 10px 18px; border-radius: 10px 10px 0 0; opacity: .78; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  nav.tabs a.on { background: var(--bg); color: var(--ink); opacity: 1; }
+  .badge { background: var(--red); color: #fff; border-radius: 99px; font-size: 12px; padding: 0 8px; line-height: 20px; }
+  main { max-width: 960px; margin: 0 auto; padding: 16px 14px 120px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; }
+  label.f { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--mute); font-weight: 700; }
+  input, textarea, select { font: inherit; font-size: 16px; color: var(--ink); background: #fbfcfe; border: 1px solid #c9d0de; border-radius: 10px; padding: 10px 12px; min-height: 44px; width: 100%; }
+  input[type=date], input[type=month] { -webkit-appearance: none; appearance: none; display: block; line-height: 22px; }
+  textarea { min-height: 64px; resize: vertical; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-weight: 700; }
+  button.pri { background: var(--blue); border-color: var(--blue); color: #fff; }
+  button.dan { color: var(--red); border-color: #f1b8bd; }
+  button:disabled { opacity: .45; cursor: default; }
+  .meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 640px) { .meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .tools { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 8px; }
+  .tools p { margin: 0; color: var(--mute); font-size: 14px; }
+  .catnav { position: sticky; top: 0; z-index: 5; background: var(--bg); display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; scrollbar-width: none; }
+  .chip { flex: none; min-height: 38px; border-radius: 99px; padding: 0 12px; font-size: 14px; display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .chip span { font-size: 12px; color: var(--mute); }
+  .chip.done { background: var(--okBg); border-color: transparent; } .chip.ng { background: var(--redBg); border-color: transparent; } .chip.ng span { color: var(--red); }
+  .chip.on { border: 2px solid var(--blue); }
+  .cat { background: #fff; border: 1px solid var(--line); border-radius: 14px; margin-bottom: 8px; overflow: hidden; }
+  .ch { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; border-radius: 0; background: none; padding: 12px 14px; min-height: 54px; text-align: left; }
+  .ch .cn { font-weight: 800; font-size: 17px; flex: 1; } .ch .cs { font-size: 14px; color: var(--mute); white-space: nowrap; font-weight: 600; } .ch .cs b { color: var(--red); }
+  .cat.open .ch { background: var(--soft); }
+  ol.items { list-style: none; margin: 0; padding: 0 10px; }
+  .it { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px 10px; align-items: center; padding: 12px 2px; border-bottom: 1px solid var(--line); }
+  .it:last-child { border-bottom: 0; }
+  .it .n { font-weight: 800; color: var(--mute); text-align: center; }
+  .it.ng { background: var(--redBg); border-radius: 10px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; min-width: 70px; padding: 0 10px; white-space: nowrap; min-height: 44px; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg .y[aria-pressed=true] { background: var(--ok); color: #fff; }
+  .seg .x[aria-pressed=true] { background: var(--red); color: #fff; }
+  .ngbox { grid-column: 2 / 4; display: grid; gap: 8px; }
+  .ph { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; color: var(--mute); }
+  .ph img, img.thumb { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); }
+  .filebtn { display: inline-flex; align-items: center; min-height: 42px; padding: 0 12px; border: 1px dashed #9aa6bf; border-radius: 10px; cursor: pointer; color: var(--ink); font-weight: 700; font-size: 14px; background: #fff; }
+  .filebtn input { display: none; }
+  .addn { border: 0; background: none; color: var(--mute); font-size: 13px; min-height: 28px; padding: 0 4px; text-decoration: underline; font-weight: 500; }
+  .cf { padding: 10px 14px 14px; text-align: right; }
+  @media (max-width: 600px) { .it { grid-template-columns: 26px minmax(0, 1fr); } .it .seg { grid-column: 2; } .it .seg button { flex: 1; } .ngbox { grid-column: 1 / 3; } }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.95); backdrop-filter: blur(8px); border-top: 1px solid var(--line); padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 20; }
+  .bar .w { max-width: 960px; margin: 0 auto; display: flex; align-items: center; gap: 14px; }
+  .prog { flex: 1; font-size: 15px; }
+  .track { height: 8px; background: var(--soft); border-radius: 9px; overflow: hidden; margin-top: 4px; display: flex; }
+  .track i { display: block; height: 100%; background: var(--ok); } .track i.r { background: var(--red); }
+  .msg { margin: 10px 0; padding: 12px 14px; border-radius: 10px; background: var(--soft); font-size: 15px; }
+  .msg.err { background: var(--redBg); color: var(--red); } .msg.ok { background: var(--okSoft); color: var(--ok); } .msg.warn { background: var(--warnBg); color: var(--warn); }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .st { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .st b { display: block; font-size: 28px; line-height: 1.1; } .st span { font-size: 13px; color: var(--mute); } .st.r b { color: var(--red); }
+  .stages { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 10px; scrollbar-width: none; }
+  .stg { flex: none; border-radius: 99px; min-height: 38px; padding: 0 14px; display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .stg b { font-size: 12px; color: var(--mute); } .stg.on { background: var(--blue); border-color: var(--blue); color: #fff; } .stg.on b { color: #fff; opacity: .85; }
+  .stg.hot b { background: var(--red); color: #fff; border-radius: 99px; padding: 0 7px; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; } .filters select { width: auto; }
+  .rec { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; cursor: pointer; }
+  .rec .d { font-weight: 800; } .rec .s { font-size: 14px; color: var(--mute); }
+  .tag { font-size: 12px; border-radius: 99px; padding: 2px 10px; white-space: nowrap; align-self: start; font-weight: 700; }
+  .tag.p { background: var(--warnBg); color: var(--warn); } .tag.a { background: var(--okSoft); color: var(--ok); } .tag.ng { background: var(--redBg); color: var(--red); } .tag.d { background: var(--soft); color: var(--mute); } .tag.hot { background: var(--blue); color: #fff; }
+  .empty { color: var(--mute); padding: 28px 0; text-align: center; }
+  dialog { border: 0; border-radius: 16px; padding: 0; width: min(880px, 96vw); max-height: 92vh; background: #fff; color: var(--ink); }
+  dialog::backdrop { background: rgba(10,14,25,.55); }
+  .dh { position: sticky; top: 0; background: #fff; border-bottom: 1px solid var(--line); padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; z-index: 2; }
+  .dh h3 { margin: 0; font-size: 18px; } .db { padding: 14px 16px; }
+  table.dt { width: 100%; border-collapse: collapse; font-size: 15px; }
+  table.dt th, table.dt td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.dt th { font-size: 13px; color: var(--mute); }
+  table.dt td.n { width: 2.2em; color: var(--mute); text-align: right; }
+  table.dt tr.gr td { font-weight: 800; color: var(--blue); background: var(--soft); }
+  table.dt tr.ngr { background: var(--redBg); }
+  .res { white-space: nowrap; font-weight: 800; width: 5.5em; } .res.y { color: var(--ok); } .res.x { color: var(--red); }
+  .fx { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 8px 0 4px; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+  .fx dt { color: var(--mute); white-space: nowrap; } .fx dd { margin: 0; } .fx dd.bad { color: var(--red); font-weight: 700; } .fx dd.ok { color: var(--ok); font-weight: 700; }
+  .fxin { margin-top: 8px; padding: 10px 12px; border: 1px dashed #9aa6bf; border-radius: 10px; display: grid; gap: 8px; background: #fff; }
+  .sign { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+  .sign div { border-top: 2px solid var(--ink); padding-top: 8px; font-size: 14px; } .sign b { display: block; font-size: 16px; }
+  @media (max-width: 600px) { .sign { grid-template-columns: minmax(0, 1fr); } .stats { gap: 6px; } .st { padding: 10px; } .st b { font-size: 22px; } }
+  .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .box2 { margin-top: 14px; padding: 14px; border: 2px solid var(--blue); border-radius: 12px; display: grid; gap: 10px; }
+  .dlrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; background: var(--soft); border-radius: 10px; }
+  .dlrow.late { background: var(--redBg); } .dlrow input { width: auto; }
+  details.log { margin-top: 14px; font-size: 14px; } details.log summary { cursor: pointer; font-weight: 700; min-height: 40px; display: flex; align-items: center; }
+  details.log ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+  .zoom { padding: 0; border: 0; background: none; min-height: 0; cursor: zoom-in; display: inline-block; border-radius: 8px; }
+  #lb { width: auto; max-width: 96vw; max-height: 94vh; background: #000; overflow: hidden; }
+  #lb::backdrop { background: rgba(0,0,0,.85); }
+  #lbImg { display: block; max-width: 96vw; max-height: 94vh; object-fit: contain; margin: 0 auto; }
+  #lbClose { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,.6); color: #fff; border-color: rgba(255,255,255,.4); }
+  .catx { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
+  .cxh { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; } .cxh h2 { margin: 0; font-size: 18px; } .cxh select { width: auto; }
+  .cxl { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+  .cxl li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(60px, 200px) 2.6em 3.4em; gap: 10px; align-items: center; font-size: 15px; }
+  .cxl .m { height: 10px; background: var(--soft); border-radius: 0 4px 4px 0; overflow: hidden; } .cxl .m i { display: block; height: 100%; background: var(--red); opacity: .75; }
+  .cxl .c, .cxl .p { text-align: right; } .cxl .p { color: var(--mute); font-size: 13px; } .cxl li.z { color: var(--mute); }
+  .dcard { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 10px; cursor: pointer; display: grid; gap: 8px; }
+  .dcard.late { border-color: #f1b8bd; }
+  .dtop { display: flex; justify-content: space-between; gap: 10px; align-items: start; }
+  .dgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; font-size: 15px; }
+  .dgrid .lbl { display: block; font-size: 13px; color: var(--mute); }
+  .dmeta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--mute); }
+  @media (max-width: 600px) { .dgrid { grid-template-columns: minmax(0, 1fr); } }
+  .exp { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 4px 0 14px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+  .exp label.f { flex: 0 1 190px; } .exp p { margin: 0; font-size: 13px; color: var(--mute); flex-basis: 100%; }
+  .gate { text-align: center; padding: 30px 18px; }
+  .gate a { display: inline-block; text-decoration: none; padding: 12px 22px; border-radius: 12px; background: var(--blue); color: #fff; font-weight: 800; }
+  input.need { border-color: var(--red); box-shadow: 0 0 0 2px #f6c3c7; }
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div class="brand"><div class="plate"><img src="data:image/png;base64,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" alt="兆利科技"></div><div><h1>廠區衛生巡查</h1><p>安全衛生暨 7S 巡查、主管簽核、缺失改善追蹤</p></div></div>
+    <a class="home" id="homeLink" href="#">⌂ 平台入口</a>
+  </div>
+  <nav class="tabs" id="tabs" hidden><a href="#new" id="tNew">巡查</a><a href="#records" id="tRec">紀錄</a><a href="#defects" id="tDef">缺失 <span class="badge" id="openBadge" hidden></span></a></nav>
+</header>
+<main>
+  <section id="vGate" hidden><div class="card gate"><h2 style="margin:0 0 8px">請先登入平台</h2><p style="color:var(--mute);margin:0 0 16px">廠區衛生巡查需要從「兆利 EHS 智慧管理平台」用工號登入後再進入。</p><a id="gateLink" href="#">前往平台登入</a></div></section>
+
+  <!-- 巡查 -->
+  <section id="vNew" hidden>
+    <div id="editBar" class="msg err" hidden></div>
+    <div class="card">
+      <div class="meta">
+        <label class="f">廠區<select id="plant"></select></label>
+        <label class="f">巡查日期<input id="date" type="date"></label>
+        <label class="f">權責單位<input id="dept" list="deptList" placeholder="例：品保部" autocomplete="off"></label>
+        <label class="f">檢查人員<input id="inspName" readonly></label>
+      </div>
+      <datalist id="deptList"></datalist>
+    </div>
+    <div class="tools"><p>依分類逐項檢查，做完一類會自動跳到下一類。異常要寫說明，可以直接拍照。</p><button id="allOk" type="button">其餘全部正常</button></div>
+    <nav class="catnav" id="catnav" aria-label="分類"></nav>
+    <div id="items"></div>
+    <div class="card"><label class="f">其他（未列項目的發現）<textarea id="other" placeholder="無則免填"></textarea></label></div>
+    <div id="formMsg" class="msg err" hidden></div>
+  </section>
+
+  <!-- 缺失 -->
+  <section id="vDef" hidden>
+    <div class="filters"><select id="dPlant" aria-label="篩選廠區"></select><select id="dDept" aria-label="篩選權責單位"></select></div>
+    <section class="catx" id="topBox" hidden>
+      <div class="cxh"><h2>缺失分類分布</h2><select id="cxPeriod" aria-label="統計期間"><option value="all">全部期間</option><option value="m">本月</option><option value="q">近 3 個月</option><option value="y">今年</option></select></div>
+      <p style="color:var(--mute);font-size:14px;margin:6px 0 0" id="cxSub"></p>
+      <ol class="cxl" id="top"></ol>
+    </section>
+    <div class="stages" id="dStage" role="tablist"></div>
+    <div id="dList"></div>
+  </section>
+
+  <!-- 紀錄 -->
+  <section id="vRec" hidden>
+    <div class="stats">
+      <div class="st"><b id="sMonth">0</b><span>本月巡查次數</span></div>
+      <div class="st r"><b id="sOpen">0</b><span>未改善異常<span id="sLate"></span></span></div>
+      <div class="st"><b id="sPend">0</b><span>待主管簽核<span id="sMine"></span></span></div>
+    </div>
+    <div class="stages" id="fStage" role="tablist"></div>
+    <div class="filters"><select id="fPlant" aria-label="篩選廠區"></select><button type="button" id="btnReload">重新整理</button></div>
+    <div class="exp" id="expBox" hidden>
+      <label class="f">匯出月份<input type="month" id="xMonth"></label>
+      <button type="button" id="doXlsx">匯出 Excel 報告</button>
+      <button type="button" id="doDef">匯出缺失改善單</button>
+      <label class="filebtn" id="impLbl">匯入改善回覆<input type="file" id="impF" accept=".xlsx"></label>
+      <p>依上方選的廠區篩選。「Excel 報告」是當月完整紀錄；「缺失改善單」只列當月還沒改善的缺失，黃色欄位給權責單位填寫，回傳後用「匯入改善回覆」寫回系統。</p>
+    </div>
+    <div id="impBox" class="msg" hidden></div>
+    <div id="xMsg" class="msg" hidden></div>
+    <div id="recMsg" class="msg" hidden></div>
+    <div id="list"></div>
+  </section>
+</main>
+
+<div class="bar" id="bar" hidden><div class="w">
+  <div class="prog"><span>已檢查 <b id="pDone">0</b>/<span id="pTot">0</span>・異常 <b id="pNg" style="color:var(--red)">0</b></span><div class="track"><i id="pOk" style="width:0"></i><i class="r" id="pR" style="width:0"></i></div></div>
+  <button class="pri" id="submit" type="button">送出巡查</button>
+</div></div>
+
+<dialog id="lb" aria-label="照片"><button type="button" id="lbClose">關閉</button><img id="lbImg" alt="照片放大"></dialog>
+<dialog id="dlg"><div class="dh"><h3 id="dTitle"></h3><button type="button" id="dClose">關閉</button></div><div class="db" id="dBody"></div></dialog>
+
+<script>
+(function () {
+"use strict";
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+function p2(n) { return String(n).padStart(2, "0"); }
+function ymd(d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+function today() { return ymd(new Date()); }
+function nowStr() { var d = new Date(); return ymd(d) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()) + ":" + p2(d.getSeconds()); }
+function addDays(s, n) { var t = new Date(s + "T00:00:00"); t.setDate(t.getDate() + n); return ymd(t); }
+var ls = { get: function (k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+var T = CONFIG.items, CATS = [];
+T.forEach(function (x) { if (CATS.indexOf(x[0]) < 0) CATS.push(x[0]); });
+$("homeLink").href = CONFIG.portal; $("gateLink").href = CONFIG.portal;
+
+/* ---------- 身分與權限 ---------- */
+var ME = (function () { try { var u = JSON.parse(sessionStorage.getItem("ehs_portal_user") || "null"); return u && u.name ? u : null; } catch (e) { return null; } })();
+var myId = ME ? String(ME.empId || ME.name) : "";
+var canInspect = !!ME && CONFIG.inspectDepts.indexOf(ME.dept) >= 0;
+var isAdmin = !!ME && CONFIG.adminDepts.indexOf(ME.dept) >= 0;
+function mgrsOf(p) { return (CONFIG.managers && CONFIG.managers[p]) || []; }
+function isMgr(r) { return !!ME && mgrsOf(r.plant).indexOf(String(ME.empId || "")) >= 0; }
+function canApprove(r) { return r.status === "pending" && (mgrsOf(r.plant).length ? isMgr(r) : canInspect) && (r.inspectorId !== myId || CONFIG.allowSelf); }
+function canClose(r) { return isAdmin || isMgr(r); }
+function canReport(r) { return canClose(r) || (!!ME && ME.dept === r.dept); }
+
+/* ---------- 與 Power Automate 溝通 ---------- */
+async function post(url, obj) {
+  var ctrl = new AbortController(), t = setTimeout(function () { ctrl.abort(); }, 60000);
+  try {
+    var r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(obj || {}), signal: ctrl.signal });
+    var txt = await r.text(); if (!r.ok) throw new Error("伺服器回應 " + r.status);
+    try { return txt ? JSON.parse(txt) : {}; } catch (e) { return { raw: txt }; }
+  } catch (e) { if (e.name === "AbortError") throw new Error("等候超過 60 秒"); throw e; }
+  finally { clearTimeout(t); }
+}
+/* rows：要寫進 Excel 的列；photos：[{ name, data(base64) }] 一起存到 OneDrive */
+var COLS = ["時間", "類型", "巡查編號", "廠區", "巡查日期", "權責單位", "姓名", "工號", "項次", "內容", "照片", "期限", "資料"];
+function row(o) { var r = {}; COLS.forEach(function (c) { r[c] = o[c] == null ? "" : String(o[c]); }); return r; }
+async function send(rows, photos) {
+  if (!CONFIG.saveApi) throw new Error("尚未設定寫入流程網址");
+  await post(CONFIG.saveApi, { rows: rows.map(row), photos: photos || [] });
+  rows.forEach(function (x) { RAW.push(row(x)); }); build();
+}
+/* 照片：先壓縮再轉 base64 */
+async function shrink(f) {
+  try {
+    var bm = await createImageBitmap(f), s = Math.min(1, 1400 / Math.max(bm.width, bm.height)), c = document.createElement("canvas");
+    c.width = Math.round(bm.width * s); c.height = Math.round(bm.height * s); c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
+    return await new Promise(function (ok) { c.toBlob(function (b) { ok(b || f); }, "image/jpeg", 0.78); });
+  } catch (e) { return f; }
+}
+function toB64(blob) { return new Promise(function (ok, no) { var fr = new FileReader(); fr.onload = function () { ok(String(fr.result).split(",")[1]); }; fr.onerror = no; fr.readAsDataURL(blob); }); }
+var PHC = {};   /* 照片暫存：檔名 → objectURL */
+function photoUrl(name) {
+  if (!name) return Promise.reject();
+  if (PHC[name]) return Promise.resolve(PHC[name]);
+  PHC[name] = fetch(CONFIG.fileApi, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: name }) })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+    .then(function (b) { var u = URL.createObjectURL(new Blob([b], { type: "image/jpeg" })); PHC[name] = Promise.resolve(u); return u; })
+    .catch(function (e) { delete PHC[name]; throw e; });
+  return PHC[name];
+}
+function fillPhotos(root) {
+  Array.prototype.forEach.call((root || document).querySelectorAll("img[data-ph]"), function (im) {
+    var n = im.dataset.ph; im.removeAttribute("data-ph");
+    photoUrl(n).then(function (u) { im.src = u; var z = im.closest(".zoom"); if (z) z.dataset.zoom = u; }).catch(function () { im.alt = "照片讀取失敗"; });
+  });
+}
+function zoomImg(name, alt) { return name ? "<button type='button' class='zoom' data-zoom=''><img class='thumb' data-ph='" + esc(name) + "' alt='" + esc(alt) + "'></button>" : ""; }
+function localZoom(u, alt) { return "<button type='button' class='zoom' data-zoom='" + u + "'><img class='thumb' src='" + u + "' alt='" + esc(alt) + "'></button>"; }
+
+/* ---------- 由 Excel 原始列組出每筆紀錄的目前狀態 ---------- */
+var RAW = [], RECS = [], ALL = [], DEL = [];
+function J(s) { try { return JSON.parse(s || "null"); } catch (e) { return null; } }
+function build() {
+  var by = {};
+  RAW.slice().sort(function (a, b) { return a["時間"] < b["時間"] ? -1 : a["時間"] > b["時間"] ? 1 : 0; }).forEach(function (x) {
+    var id = x["巡查編號"]; if (!id) return;
+    var r = by[id], ty = x["類型"], who = x["姓名"], t = x["時間"], i = x["項次"] === "" ? -1 : +x["項次"] - 1;
+    var log = function (a, note) { r.log.push({ t: t, by: who, a: a, note: note || "" }); };
+    if (ty === "巡查") {
+      var d = J(x["資料"]) || {};
+      if (!r) r = by[id] = { id: id, log: [], rev: 0, status: "pending", deadline: "" };
+      var prevItems = r.items || [];
+      r.plant = x["廠區"]; r.date = x["巡查日期"]; r.dept = x["權責單位"]; r.inspector = who; r.inspectorId = x["工號"] || who;
+      r.other = d.other || ""; r.items = (d.items || []).map(function (a, k) { var o = { r: a[0] === "n" ? "ng" : a[0] === "o" ? "ok" : "", note: a[1] || "", photo: a[2] || "" }; var pv = prevItems[k]; return o; });
+      r.ngCount = r.items.filter(function (o) { return o.r === "ng"; }).length;
+      r.createdAt = r.createdAt || t; r.rev++; r.status = "pending"; r.returnReason = "";
+      log(r.rev > 1 ? "resubmit" : "submit"); return;
+    }
+    if (!r) return;
+    var it = i >= 0 && r.items ? r.items[i] : null, extra = J(x["資料"]) || {};
+    switch (ty) {
+      case "退回": r.status = "returned"; r.returnReason = x["內容"]; r.returnedBy = who; r.returnedAt = t; log("ret", x["內容"]); break;
+      case "簽核": r.status = "approved"; r.approver = who; r.approvedAt = t; if (x["期限"]) r.deadline = x["期限"]; log("approve"); break;
+      case "刪除": r.prevStatus = r.status; r.status = "deleted"; r.deleteReason = x["內容"]; r.deletedBy = who; r.deletedAt = t; log("del", x["內容"]); break;
+      case "復原": r.status = r.prevStatus && r.prevStatus !== "deleted" ? r.prevStatus : "pending"; log("restore"); break;
+      case "期限": r.deadline = x["期限"]; log("deadline", x["期限"]); break;
+      case "回報改善": if (it) { it.progress = "待確認"; it.fixNote = x["內容"]; if (x["照片"]) it.fixPhoto = x["照片"]; it.fixDate = extra.fixDate || t.slice(0, 10); it.claimedBy = who; it.owner = extra.owner || it.owner || ""; it.rejectNote = ""; } log("claim", "第" + (i + 1) + "項：" + x["內容"]); break;
+      case "結案": if (it) { it.fixed = true; it.progress = ""; if (x["內容"]) it.fixNote = x["內容"]; if (x["照片"]) it.fixPhoto = x["照片"]; it.fixDate = it.fixDate || extra.fixDate || t.slice(0, 10); it.fixedBy = it.fixedBy || it.claimedBy || who; it.confirmedBy = who; it.confirmedAt = t; } log("close", "第" + (i + 1) + "項" + (x["內容"] ? "：" + x["內容"] : "")); break;
+      case "退回重做": if (it) { it.progress = "改善中"; it.rejectNote = x["內容"]; } log("reject", "第" + (i + 1) + "項：" + x["內容"]); break;
+      case "匯入回覆": if (it && !it.fixed) { it.owner = extra.owner || ""; it.fixNote = extra.fixNote || ""; if (extra.st === "已改善") { it.progress = "待確認"; it.fixDate = extra.done || t.slice(0, 10); it.claimedBy = extra.owner || who; } else it.progress = extra.st === "改善中" ? "改善中" : ""; } log("import", "第" + (i + 1) + "項 " + (extra.st || "")); break;
+    }
+  });
+  ALL = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return String(b.date + b.createdAt).localeCompare(String(a.date + a.createdAt)); });
+  RECS = ALL.filter(function (r) { return r.status !== "deleted"; }); DEL = ALL.filter(function (r) { return r.status === "deleted"; });
+  renderRecs();
+}
+async function load() {
+  var m = $("recMsg");
+  if (!CONFIG.readApi) { m.className = "msg warn"; m.textContent = "尚未設定讀取流程網址（CONFIG.readApi）。"; m.hidden = false; build(); return; }
+  m.className = "msg"; m.textContent = "讀取紀錄中…"; m.hidden = false;
+  try {
+    var d = await post(CONFIG.readApi, {}), arr = Array.isArray(d) ? d : (d && (d.value || (d.body && d.body.value))) || [];
+    RAW = arr.map(function (o) { var r = {}; COLS.forEach(function (c) { r[c] = o[c] == null ? "" : String(o[c]).trim(); }); return r; });
+    m.hidden = true;
+  } catch (e) { m.className = "msg err"; m.textContent = "讀取失敗：" + (e.message || e) + "。請重新整理。"; }
+  build();
+}
+
+/* ---------- 狀態文字 ---------- */
+function openNg(r) { return (r.items || []).filter(function (x) { return x.r === "ng" && !x.fixed; }).length; }
+function dlOf(r) { return /^\d{4}-\d{2}-\d{2}$/.test(r.deadline || "") ? r.deadline : ""; }
+function lateNg(r) { var d = dlOf(r); return d && d < today() ? openNg(r) : 0; }
+function stage(r) { return r.status === "deleted" ? "del" : (r.status === "pending" || r.status === "returned") ? "sign" : openNg(r) ? "fix" : "done"; }
+function stTag(r) { var g = stage(r); return g === "del" ? ["d", "已刪除"] : g === "sign" ? (r.status === "returned" ? ["ng", "退回修改"] : ["p", "待簽核"]) : g === "fix" ? (lateNg(r) ? ["ng", "改善中・已逾期"] : ["p", "改善中"]) : ["a", "已結案"]; }
+function hasClaim(r) { return (r.items || []).some(function (x) { return x.progress === "待確認" && !x.fixed; }); }
+function needsMe(r) { return canApprove(r) || (r.status === "returned" && r.inspectorId === myId) || (r.status === "approved" && hasClaim(r) && canClose(r)) || (r.status === "approved" && openNg(r) && !canClose(r) && canReport(r) && !hasClaim(r)); }
+function myTodo(r) { return canApprove(r) ? "請你簽核" : r.status === "returned" ? "請你修改" : canClose(r) ? "請你確認改善" : "請你回報改善"; }
+function fixSt(x) { return x.fixed ? "已改善" : (x.progress || "待改善"); }
+var ACT = { submit: "送出巡查", resubmit: "修改後重新送出", ret: "主管退回修改", approve: "主管簽核", del: "刪除紀錄", restore: "復原紀錄", claim: "回報已改善（待確認）", close: "確認改善結案", reject: "改善退回重做", deadline: "更新改善期限", import: "匯入改善回覆" };
+
+/* ---------- 巡查表單 ---------- */
+var DK = "patrol_draft_v1", editing = ls.get("patrol_edit");
+function blank() { return { plant: ls.get("patrol_plant") || "", date: today(), dept: "", other: "", items: T.map(function () { return { r: "", note: "", photo: "", local: "" }; }) }; }
+var F = ls.get(DK); if (!F || !Array.isArray(F.items) || F.items.length !== T.length) F = blank();
+var noteOpen = {}, openCat = null, LOCAL = {};   /* LOCAL：還沒送出的照片 blob */
+function save() { var c = JSON.parse(JSON.stringify(F)); c.items.forEach(function (x) { x.local = ""; }); ls.set(DK, c); }
+function groups() { var G = []; T.forEach(function (x, i) { if (!G.length || G[G.length - 1].c !== x[0]) G.push({ c: x[0], idx: [] }); G[G.length - 1].idx.push(i); }); return G; }
+function gOf(i) { return groups().findIndex(function (g) { return g.idx.indexOf(i) >= 0; }); }
+function gStat(g) { var it = g.idx.map(function (i) { return F.items[i]; }); return { n: it.length, done: it.filter(function (x) { return x.r; }).length, ng: it.filter(function (x) { return x.r === "ng"; }).length, needNote: it.some(function (x) { return x.r === "ng" && !String(x.note || "").trim(); }) }; }
+function firstOpen() { var G = groups(), k = G.findIndex(function (g) { var s = gStat(g); return s.done < s.n || s.needNote; }); return k < 0 ? null : k; }
+function photoBtns(i, has) { return "<label class='filebtn'><input type='file' accept='image/*' capture='environment' data-photo='" + i + "'>" + (has ? "重拍" : "📷 拍照") + "</label><label class='filebtn'><input type='file' accept='image/*' data-photo='" + i + "'>從相簿選</label>"; }
+function itemHtml(i) {
+  var q = T[i][1], it = F.items[i], showNote = it.r === "ng" || it.note || noteOpen[i];
+  var ph = it.local && LOCAL[i] ? localZoom(LOCAL[i].url, "第" + (i + 1) + "項照片") + "<button type='button' data-rmph='" + i + "'>移除</button>" : it.photo ? zoomImg(it.photo, "第" + (i + 1) + "項照片") + "<button type='button' data-rmph='" + i + "'>移除</button>" : "";
+  return "<li class='it" + (it.r === "ng" ? " ng" : "") + "' data-i='" + i + "'><span class='n'>" + (i + 1) + "</span><span class='q'>" + esc(q) + (!showNote ? " <button type='button' class='addn' data-addn>＋備註</button>" : "") + "</span>" +
+    "<div class='seg'><button type='button' class='y' data-r='ok' aria-pressed='" + (it.r === "ok") + "'>✓ 正常</button><button type='button' class='x' data-r='ng' aria-pressed='" + (it.r === "ng") + "'>✗ 異常</button></div>" +
+    (showNote ? "<div class='ngbox'><textarea data-note placeholder='" + (it.r === "ng" ? "異常說明（必填）：位置、狀況、建議處置" : "備註（選填）") + "'>" + esc(it.note) + "</textarea>" +
+      (it.r === "ng" ? "<div class='ph'>" + photoBtns(i, !!(it.local || it.photo)) + ph + "</div>" : "") + "</div>" : "") + "</li>";
+}
+function renderItems() {
+  var G = groups(); if (openCat === null || openCat >= G.length) openCat = firstOpen();
+  $("catnav").innerHTML = G.map(function (g, k) { var s = gStat(g), cls = s.ng ? "ng" : s.done === s.n ? "done" : ""; return "<button type='button' class='chip " + cls + (k === openCat ? " on" : "") + "' data-go='" + k + "'>" + esc(g.c) + "<span>" + (s.done === s.n ? (s.ng ? "異常 " + s.ng : "✓") : s.done + "/" + s.n) + "</span></button>"; }).join("");
+  $("items").innerHTML = G.map(function (g, k) {
+    var s = gStat(g), open = k === openCat;
+    return "<section class='cat" + (open ? " open" : "") + "' id='cat-" + k + "'><button type='button' class='ch' data-tog='" + k + "'><span class='cn'>" + esc(g.c) + "</span><span class='cs'>" + (s.done === s.n ? (s.ng ? "完成・<b>異常 " + s.ng + "</b>" : "✓ 全部正常") : s.done + " / " + s.n + (s.ng ? "・<b>異常 " + s.ng + "</b>" : "")) + "</span></button>" +
+      (open ? "<ol class='items'>" + g.idx.map(itemHtml).join("") + "</ol>" + (s.done < s.n ? "<div class='cf'><button type='button' data-gok='" + k + "'>本類其餘全部正常</button></div>" : "") : "") + "</section>";
+  }).join("");
+  fillPhotos($("items")); prog();
+}
+function goCat(k, scroll) { openCat = k; renderItems(); if (scroll && k !== null) { var el = $("cat-" + k); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); } }
+function prog() { var n = T.length, d = F.items.filter(function (x) { return x.r; }).length, ng = F.items.filter(function (x) { return x.r === "ng"; }).length; $("pDone").textContent = d; $("pTot").textContent = n; $("pNg").textContent = ng; $("pOk").style.width = ((d - ng) / n * 100) + "%"; $("pR").style.width = (ng / n * 100) + "%"; }
+function setMeta() { $("plant").value = F.plant || ""; $("date").value = F.date || today(); $("dept").value = F.dept || ""; $("other").value = F.other || ""; $("inspName").value = ME ? ME.name : ""; }
+["plant", "date", "dept", "other"].forEach(function (k) { var h = function () { F[k] = $(k).value; save(); }; $(k).addEventListener("input", h); $(k).addEventListener("change", h); });
+$("catnav").addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (b) goCat(+b.dataset.go, true); });
+$("items").addEventListener("click", function (e) {
+  var tg = e.target.closest("[data-tog]"); if (tg) { var k = +tg.dataset.tog; goCat(openCat === k ? -1 : k, openCat !== k); return; }
+  var gk = e.target.closest("[data-gok]"); if (gk) { groups()[+gk.dataset.gok].idx.forEach(function (i) { if (!F.items[i].r) F.items[i].r = "ok"; }); save(); goCat(firstOpen(), true); return; }
+  if (e.target.closest(".zoom")) return;
+  var li = e.target.closest(".it"); if (!li) return; var i = +li.dataset.i, b = e.target.closest("[data-r]");
+  if (b) {
+    F.items[i].r = F.items[i].r === b.dataset.r ? "" : b.dataset.r; save();
+    if (F.items[i].r === "ok") { var k2 = gOf(i), s = gStat(groups()[k2]); if (s.done === s.n && !s.needNote) { var nx = firstOpen(); if (nx !== null && nx !== k2) { goCat(nx, true); return; } } }
+    renderItems(); if (F.items[i].r === "ng") { var ta = $("items").querySelector(".it[data-i='" + i + "'] textarea"); if (ta) ta.focus(); } return;
+  }
+  if (e.target.closest("[data-addn]")) { noteOpen[i] = 1; renderItems(); return; }
+  var rm = e.target.closest("[data-rmph]"); if (rm) { F.items[i].photo = ""; F.items[i].local = ""; delete LOCAL[i]; save(); renderItems(); }
+});
+$("items").addEventListener("input", function (e) { if (e.target.matches("[data-note]")) { F.items[+e.target.closest(".it").dataset.i].note = e.target.value; save(); } });
+$("items").addEventListener("change", async function (e) {
+  if (!e.target.matches("[data-photo]")) return; var f = e.target.files[0]; if (!f) return;
+  var i = +e.target.dataset.photo, b = await shrink(f);
+  if (LOCAL[i]) URL.revokeObjectURL(LOCAL[i].url);
+  LOCAL[i] = { blob: b, url: URL.createObjectURL(b) }; F.items[i].local = "1"; renderItems();
+});
+$("allOk").addEventListener("click", function () { F.items.forEach(function (x) { if (!x.r) x.r = "ok"; }); save(); openCat = firstOpen(); renderItems(); });
+function showForm(t) { $("formMsg").textContent = t; $("formMsg").hidden = !t; if (t) $("formMsg").scrollIntoView({ block: "center", behavior: "smooth" }); }
+function newId() { var d = new Date(); return "P" + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()) + Math.random().toString(36).slice(2, 5).toUpperCase(); }
+var busy = false;
+$("submit").addEventListener("click", async function () {
+  if (busy) return; showForm("");
+  if (!F.plant) { showForm("請選擇廠區。"); $("plant").focus(); return; }
+  if (!String(F.dept || "").trim()) { showForm("請填寫權責單位。"); $("dept").focus(); return; }
+  var miss = F.items.map(function (x, i) { return x.r ? 0 : i + 1; }).filter(Boolean);
+  if (miss.length) { goCat(gOf(miss[0] - 1), false); showForm("尚未檢查的項目：" + miss.join("、")); return; }
+  var noNote = F.items.map(function (x, i) { return x.r === "ng" && !String(x.note || "").trim() ? i + 1 : 0; }).filter(Boolean);
+  if (noNote.length) { goCat(gOf(noNote[0] - 1), false); showForm("異常項目需填寫說明：第 " + noNote.join("、") + " 項"); return; }
+  busy = true; $("submit").disabled = true; $("submit").textContent = "送出中…";
+  var id = editing ? editing.id : newId(), photos = [];
+  try {
+    for (var i = 0; i < F.items.length; i++) {
+      var x = F.items[i];
+      if (x.r !== "ng") { x.photo = ""; continue; }
+      if (x.local && LOCAL[i]) { var nm = "巡查_" + id + "_" + (i + 1) + "_" + Date.now().toString(36) + ".jpg"; photos.push({ name: nm, data: await toB64(LOCAL[i].blob) }); x.photo = nm; }
+    }
+    var data = { other: String(F.other || "").trim(), items: F.items.map(function (x) { return x.r === "ng" ? ["n", String(x.note || "").trim(), x.photo || ""] : x.note ? ["o", String(x.note).trim()] : ["o"]; }) };
+    await send([{ "時間": nowStr(), "類型": "巡查", "巡查編號": id, "廠區": F.plant, "巡查日期": F.date || today(), "權責單位": String(F.dept).trim(), "姓名": ME.name, "工號": myId, "資料": JSON.stringify(data) }], photos);
+    ls.set("patrol_plant", F.plant); editing = null; ls.set("patrol_edit", null);
+    Object.keys(LOCAL).forEach(function (k) { URL.revokeObjectURL(LOCAL[k].url); }); LOCAL = {};
+    F = blank(); save(); noteOpen = {}; openCat = null; setMeta(); renderItems(); renderEditBar();
+    location.hash = "records"; flash("已送出，等待主管簽核。");
+  } catch (err) { showForm("送出失敗（" + (err.message || err) + "）。內容已暫存在這台裝置，請稍後再送。"); }
+  busy = false; $("submit").disabled = false; $("submit").textContent = "送出巡查";
+});
+function renderEditBar() {
+  var b = $("editBar"); if (!editing) { b.hidden = true; return; }
+  b.hidden = false; b.innerHTML = "<b>正在修改被退回的紀錄：" + esc(editing.label) + "</b><div>退回原因：" + esc(editing.reason || "") + "</div><div class='acts'><button type='button' id='editQuit'>放棄修改</button></div>";
+}
+$("editBar").addEventListener("click", function (e) { if (e.target.id !== "editQuit") return; editing = null; ls.set("patrol_edit", null); F = blank(); save(); setMeta(); renderItems(); renderEditBar(); });
+function loadForEdit(r) {
+  F = { plant: r.plant, date: r.date, dept: r.dept, other: r.other || "", items: T.map(function (_, i) { var x = r.items[i] || {}; return { r: x.r || "", note: x.note || "", photo: x.photo || "", local: "" }; }) };
+  editing = { id: r.id, label: r.date + " " + r.plant, reason: r.returnReason || "" }; ls.set("patrol_edit", editing); save(); noteOpen = {};
+  var k = F.items.findIndex(function (x) { return x.r === "ng"; }); openCat = k < 0 ? 0 : gOf(k);
+  setMeta(); renderItems(); renderEditBar(); $("dlg").close(); location.hash = "new"; window.scrollTo(0, 0);
+}
+function flash(t) { var m = $("recMsg"); m.className = "msg ok"; m.textContent = t; m.hidden = false; setTimeout(function () { m.hidden = true; }, 5000); }
+
+/* ---------- 紀錄列表 ---------- */
+var stageF = null, dStageF = "open";
+function plantOpts(sel, v) { sel.innerHTML = "<option value=''>全部廠區</option>" + CONFIG.plants.map(function (p) { return "<option" + (p === v ? " selected" : "") + ">" + p + "</option>"; }).join(""); }
+function renderRecs() {
+  var ym = today().slice(0, 7);
+  $("sMonth").textContent = RECS.filter(function (r) { return String(r.date).slice(0, 7) === ym; }).length;
+  var on = RECS.reduce(function (a, r) { return a + openNg(r); }, 0), lt = RECS.reduce(function (a, r) { return a + lateNg(r); }, 0);
+  $("sOpen").textContent = on; $("sLate").textContent = lt ? "（逾期 " + lt + "）" : "";
+  $("sPend").textContent = RECS.filter(function (r) { return r.status === "pending"; }).length;
+  var mine = RECS.filter(canApprove).length; $("sMine").textContent = mine ? "（待我簽 " + mine + "）" : "";
+  $("openBadge").textContent = on; $("openBadge").hidden = !on;
+  var fp = $("fPlant").value, base = RECS.filter(function (r) { return !fp || r.plant === fp; });
+  var cnt = { mine: base.filter(needsMe).length, sign: base.filter(function (r) { return stage(r) === "sign"; }).length, fix: base.filter(function (r) { return stage(r) === "fix"; }).length, done: base.filter(function (r) { return stage(r) === "done"; }).length, all: base.length };
+  if (stageF === null) stageF = cnt.mine ? "mine" : "all";
+  var ST2 = [["mine", "待我處理"], ["sign", "簽核中"], ["fix", "改善中"], ["done", "已結案"], ["all", "全部"]].concat(isAdmin && DEL.length ? [["del", "已刪除"]] : []);
+  $("fStage").innerHTML = ST2.map(function (s) { return "<button type='button' class='stg" + (s[0] === stageF ? " on" : "") + (s[0] === "mine" && cnt.mine ? " hot" : "") + "' data-st='" + s[0] + "'>" + s[1] + "<b>" + (s[0] === "del" ? DEL.length : cnt[s[0]]) + "</b></button>"; }).join("");
+  var L = stageF === "del" ? DEL : base.filter(function (r) { return stageF === "all" || (stageF === "mine" ? needsMe(r) : stage(r) === stageF); });
+  $("list").innerHTML = L.length ? L.map(function (r) {
+    var st = stTag(r);
+    return "<div class='rec' data-id='" + esc(r.id) + "'><span class='d'>" + esc(r.date) + "・" + esc(r.plant) + "</span><span class='tag " + st[0] + "'>" + st[1] + "</span>" +
+      "<span class='s'>檢查人員 " + esc(r.inspector) + "・" + esc(r.dept || "") + "・異常 " + r.ngCount + " 項" + (stage(r) === "fix" ? "・未結案 " + openNg(r) + " 項" + (dlOf(r) ? "，期限 " + esc(dlOf(r).slice(5)) : "") : "") + "</span>" +
+      (needsMe(r) ? "<span class='tag hot'>" + myTodo(r) + "</span>" : "<span></span>") + "</div>";
+  }).join("") : "<p class='empty'>" + (!RECS.length ? "還沒有巡查紀錄。" : stageF === "mine" ? "目前沒有需要你處理的紀錄。" : "這個狀態下沒有紀錄。") + "</p>";
+  if ($("dlg").open && cur && !act) openRec(cur);
+  renderDefs(); renderCats();
+}
+$("fStage").addEventListener("click", function (e) { var b = e.target.closest("[data-st]"); if (b) { stageF = b.dataset.st; renderRecs(); } });
+$("fPlant").addEventListener("change", renderRecs);
+$("btnReload").addEventListener("click", load);
+$("list").addEventListener("click", function (e) { var r = e.target.closest(".rec"); if (r) openRec(r.dataset.id); });
+
+/* ---------- 缺失清單 ---------- */
+function defs() { var out = []; RECS.forEach(function (r) { if (r.status !== "approved") return; (r.items || []).forEach(function (x, i) { if (x.r === "ng") out.push({ r: r, x: x, i: i, st: x.fixed ? "done" : x.progress === "待確認" ? "confirm" : "open" }); }); }); return out; }
+function renderDefs() {
+  var fp = $("dPlant").value, fd = $("dDept").value, all = defs().filter(function (d) { return (!fp || d.r.plant === fp) && (!fd || d.r.dept === fd); });
+  var c = { open: 0, confirm: 0, done: 0 }; all.forEach(function (d) { c[d.st]++; });
+  $("dStage").innerHTML = [["open", "未改善"], ["confirm", "待確認"], ["done", "已結案"], ["all", "全部"]].map(function (s) { return "<button type='button' class='stg" + (s[0] === dStageF ? " on" : "") + (s[0] === "confirm" && c.confirm ? " hot" : "") + "' data-ds='" + s[0] + "'>" + s[1] + "<b>" + (s[0] === "all" ? all.length : c[s[0]]) + "</b></button>"; }).join("");
+  var L = all.filter(function (d) { return dStageF === "all" || d.st === dStageF; }).sort(function (a, b) { return String(dlOf(a.r) || "9").localeCompare(String(dlOf(b.r) || "9")) || String(a.r.date).localeCompare(String(b.r.date)); });
+  $("dList").innerHTML = L.length ? L.map(function (d) {
+    var r = d.r, x = d.x, late = d.st !== "done" && dlOf(r) && dlOf(r) < today();
+    return "<article class='dcard" + (late ? " late" : "") + "' data-id='" + esc(r.id) + "' data-i='" + d.i + "'><div class='dtop'><b>" + esc(r.date) + "・" + esc(r.plant) + "・" + esc(r.dept) + "・第 " + (d.i + 1) + " 項</b><span class='tag " + (d.st === "done" ? "a" : late ? "ng" : "p") + "'>" + (d.st === "done" ? "已結案" : d.st === "confirm" ? "待確認" : late ? "已逾期" : "未改善") + "</span></div>" +
+      "<div>" + esc(T[d.i][1]) + "</div><div class='dgrid'><div><span class='lbl'>缺失內容</span>" + esc(x.note) + "<br>" + zoomImg(x.photo, "缺失照片") + "</div><div><span class='lbl'>改善方式</span>" + esc(x.fixNote || "（尚未填寫）") + "<br>" + zoomImg(x.fixPhoto, "改善後照片") + "</div></div>" +
+      "<div class='dmeta'><span>期限 " + esc(dlOf(r) || "未設定") + "</span><span>負責人 " + esc(x.owner || x.claimedBy || "—") + "</span><span>完成日 " + esc(x.fixDate || "—") + "</span>" + (x.fixed && x.confirmedBy ? "<span>確認 " + esc(x.confirmedBy) + "</span>" : "") + "</div></article>";
+  }).join("") : "<p class='empty'>" + (dStageF === "open" ? "目前沒有未改善的缺失。" : "這個狀態下沒有缺失。") + "</p>";
+  fillPhotos($("dList"));
+}
+$("dStage").addEventListener("click", function (e) { var b = e.target.closest("[data-ds]"); if (b) { dStageF = b.dataset.ds; renderDefs(); } });
+$("dPlant").addEventListener("change", function () { renderDefs(); renderCats(); }); $("dDept").addEventListener("change", renderDefs);
+$("dList").addEventListener("click", function (e) { if (e.target.closest(".zoom")) return; var c = e.target.closest(".dcard"); if (!c) return; openRec(c.dataset.id); var tr = $("dBody").querySelector("tr[data-row='" + c.dataset.i + "']"); if (tr) setTimeout(function () { tr.scrollIntoView({ block: "center" }); }, 60); });
+function renderCats() {
+  var fp = $("dPlant").value, pe = $("cxPeriod").value, t = today();
+  var from = pe === "m" ? t.slice(0, 7) + "-01" : pe === "q" ? addDays(t, -91) : pe === "y" ? t.slice(0, 4) + "-01-01" : "";
+  var cnt = CATS.map(function () { return 0; }), tot = 0, nrec = 0;
+  RECS.forEach(function (r) { if (fp && r.plant !== fp) return; if (from && String(r.date) < from) return; nrec++; (r.items || []).forEach(function (x, i) { if (x.r === "ng") { cnt[CATS.indexOf(T[i][0])]++; tot++; } }); });
+  $("topBox").hidden = !RECS.length;
+  var pn = { all: "全部期間", m: "本月", q: "近 3 個月", y: "今年" }[pe];
+  $("cxSub").textContent = (fp || "全部廠區") + "・" + pn + "：" + nrec + " 次巡查，共 " + tot + " 項缺失";
+  var order = CATS.map(function (c, k) { return k; }).sort(function (a, b) { return cnt[b] - cnt[a] || a - b; }), mx = Math.max.apply(null, [1].concat(cnt));
+  $("top").innerHTML = tot ? order.map(function (k) { return "<li class='" + (cnt[k] ? "" : "z") + "'><span>" + esc(CATS[k]) + "</span><span class='m'><i style='width:" + (cnt[k] / mx * 100) + "%'></i></span><span class='c'>" + cnt[k] + "</span><span class='p'>" + Math.round(cnt[k] / tot * 100) + "%</span></li>"; }).join("") : "";
+}
+$("cxPeriod").addEventListener("change", renderCats);
+
+/* ---------- 單筆紀錄 ---------- */
+var cur = null, act = "", dNote = "", FIXL = {}, FIXN = {};
+function fixInfo(r, x) {
+  var late = !x.fixed && dlOf(r) && dlOf(r) < today(), rows = [["改善狀態", fixSt(x) + (late ? "（已逾期）" : ""), late || !x.fixed ? "bad" : "ok"], ["改善期限", dlOf(r) || "未設定"], ["改善方式", x.fixNote || "（尚未填寫）"], ["改善負責人", x.owner || x.claimedBy || "—"], ["改善完成日", x.fixDate || "—"]];
+  if (x.fixed && x.confirmedBy) rows.push(["確認結案", x.confirmedBy + "　" + String(x.confirmedAt || "").slice(0, 10)]);
+  if (!x.fixed && x.rejectNote) rows.push(["退回重做原因", x.rejectNote, "bad"]);
+  return "<dl class='fx'>" + rows.map(function (a) { return "<dt>" + a[0] + "</dt><dd" + (a[2] ? " class='" + a[2] + "'" : "") + ">" + esc(a[1]) + "</dd>"; }).join("") + "</dl>";
+}
+function fixCell(r, x, i) {
+  if (r.status !== "approved") return "";
+  var h = fixInfo(r, x) + (x.fixPhoto ? "<div style='font-size:13px;color:var(--mute)'>改善後照片：</div>" + zoomImg(x.fixPhoto, "改善後照片") : "");
+  if (x.fixed) return h;
+  var k = r.id + ":" + i, loc = FIXL[k];
+  var up = "<div class='ph'><span>改善後照片：</span><label class='filebtn'><input type='file' accept='image/*' capture='environment' data-fixph='" + i + "'>" + (loc ? "重拍" : "📷 拍照") + "</label><label class='filebtn'><input type='file' accept='image/*' data-fixph='" + i + "'>從相簿選</label>" + (loc ? localZoom(loc.url, "改善後照片") : "") + "</div>";
+  if (x.progress === "待確認") {
+    if (canClose(r)) h += "<div class='fxin'><b>確認改善結果</b><input data-fixnote='" + i + "' placeholder='退回重做時請填原因' value='" + esc(FIXN[k] || "") + "'><div class='acts' style='margin:0'><button type='button' data-no='" + i + "'>退回重做</button><button type='button' class='pri' data-ok='" + i + "'>確認結案</button></div></div>";
+    else h += "<div style='font-size:13px;color:var(--mute)'>等待環安或主管確認結案。</div>";
+    return h;
+  }
+  if (canReport(r)) h += "<div class='fxin'><b>" + (canClose(r) ? "填寫改善結果" : "回報改善結果") + "</b><input data-fixnote='" + i + "' placeholder='改善方式（必填）：例如已將貨物移至倉庫 B 區' value='" + esc(FIXN[k] != null ? FIXN[k] : (x.fixNote || "")) + "'>" + up + "<button type='button' data-fix='" + i + "'>" + (canClose(r) ? "標記已改善並結案" : "回報已改善") + "</button></div>";
+  return h;
+}
+function openRec(id) {
+  var r = ALL.find(function (x) { return x.id === id; }); if (!r) { if ($("dlg").open) $("dlg").close(); return; }
+  cur = id; $("dTitle").textContent = r.date + "・" + r.plant + "・" + (r.dept || "");
+  var cat = "", rows = (r.items || []).map(function (x, i) {
+    if (!T[i]) return ""; var ng = x.r === "ng", c = T[i][0], g = c !== cat ? "<tr class='gr'><td colspan='3'>" + esc(c) + "</td></tr>" : ""; cat = c;
+    return g + "<tr class='" + (ng ? "ngr" : "") + "' data-row='" + i + "'><td class='n'>" + (i + 1) + "</td><td>" + esc(T[i][1]) +
+      (ng ? "<div><b>說明：</b>" + esc(x.note) + "</div>" + zoomImg(x.photo, "異常照片") + "<div>" + fixCell(r, x, i) + "</div>" : x.note ? "<div style='color:var(--mute);font-size:14px'>備註：" + esc(x.note) + "</div>" : "") +
+      "</td><td class='res " + (ng ? "x" : "y") + "'>" + (ng ? "✗ 異常" : "✓ 正常") + "</td></tr>";
+  }).join("");
+  var banner = "";
+  if (r.status === "deleted") banner = "<div class='msg err'>此紀錄已刪除（" + esc(r.deletedBy) + "，" + esc(String(r.deletedAt).slice(0, 10)) + "）。原因：" + esc(r.deleteReason || "") + "</div>";
+  if (r.status === "returned") banner = "<div class='msg err'>主管退回修改（" + esc(r.returnedBy) + "，" + esc(String(r.returnedAt).slice(0, 10)) + "）：" + esc(r.returnReason || "") + (r.inspectorId === myId && canInspect ? "<div class='acts'><button type='button' class='pri' id='doEdit'>修改後重新送出</button></div>" : "") + "</div>";
+  var acts = "";
+  if (canApprove(r) && !act) acts += "<button class='pri' type='button' id='doSign'>主管簽核</button><button type='button' id='doRet'>退回修改</button>";
+  else if (r.status === "pending" && !act) { var mg = mgrsOf(r.plant); acts += "<span style='color:var(--mute);font-size:14px'>" + (r.inspectorId === myId && !CONFIG.allowSelf ? "檢查人員本人不能簽核，請主管開啟此紀錄簽核。" : mg.length && !isMgr(r) ? "此廠區由指定主管簽核。" : "") + "</span>"; }
+  if (r.status !== "deleted") acts += r.status === "approved" && !openNg(r) ? "<button type='button' id='doPdf'>匯出 PDF</button>" : "<button type='button' disabled>匯出 PDF（" + (r.status === "approved" ? "還有 " + openNg(r) + " 項未結案" : "簽核後") + "）</button>";
+  acts += "<button type='button' id='doCopy'>複製文字摘要</button>";
+  if (isAdmin && !act) acts += r.status === "deleted" ? "<button type='button' id='doRestore'>復原紀錄</button>" : "<button class='dan' type='button' id='doDel'>刪除紀錄</button>";
+  var panel = act === "ret" ? "<div class='box2'><label class='f'>退回原因（必填，檢查人員會看到）<textarea id='retWhy' placeholder='例：第 3 項照片看不清楚，請重拍'></textarea></label><div class='acts' style='margin:0'><button type='button' id='actCancel'>取消</button><button type='button' class='pri' id='retOk'>確認退回</button></div></div>"
+    : act === "del" ? "<div class='box2'><label class='f'>刪除原因（必填，會留下紀錄）<textarea id='delWhy' placeholder='例：重複送出'></textarea></label><div class='acts' style='margin:0'><button type='button' id='actCancel'>取消</button><button type='button' class='dan' id='delOk'>確認刪除</button></div></div>"
+    : act === "sign" ? "<div class='box2'><b>主管簽核</b><div>簽核人：" + esc(ME.name) + "（工號 " + esc(ME.empId || "-") + "）</div>" + (openNg(r) ? "<label class='f'>改善期限（" + openNg(r) + " 項缺失需於此日前改善）<input type='date' id='dlDate' value='" + esc(dlOf(r) || addDays(today(), CONFIG.days)) + "'></label>" : "") + "<div class='acts' style='margin:0'><button type='button' id='actCancel'>取消</button><button type='button' class='pri' id='signOk'>確認簽核</button></div></div>" : "";
+  $("dBody").innerHTML = banner + "<table class='dt'><thead><tr><th>#</th><th>檢查內容</th><th>結果</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+    (r.other ? "<p><b>其他：</b>" + esc(r.other) + "</p>" : "") +
+    (r.ngCount && r.status === "approved" ? "<div class='dlrow" + (lateNg(r) ? " late" : "") + "'><span>改善期限：<b>" + esc(dlOf(r) || "未設定") + "</b>" + (lateNg(r) ? "　<span class='tag ng'>" + lateNg(r) + " 項已逾期</span>" : "") + "</span>" + (canClose(r) && openNg(r) ? "<span><input type='date' id='dlEdit' value='" + esc(dlOf(r)) + "'> <button type='button' id='dlSave'>更新期限</button></span>" : "") + "</div>" : "") +
+    "<div class='sign'><div>主管簽核<b>" + (r.approver ? esc(r.approver) + "　" + esc(String(r.approvedAt).slice(0, 10)) : "未簽核") + "</b></div><div>權責單位<b>" + esc(r.dept || "—") + "</b></div><div>檢查人員<b>" + esc(r.inspector) + "</b></div></div>" +
+    "<div class='acts'>" + acts + "</div><p id='dMsg' class='msg'" + (dNote ? "" : " hidden") + ">" + esc(dNote) + "</p>" + panel +
+    (r.log.length ? "<details class='log'><summary>處理紀錄（" + r.log.length + "）</summary><ol>" + r.log.map(function (e) { return "<li><span style='color:var(--mute)'>" + esc(String(e.t).slice(0, 16)) + "</span> " + esc(e.by) + "　" + esc(ACT[e.a] || e.a) + (e.note ? "：" + esc(e.note) : "") + "</li>"; }).join("") + "</ol></details>" : "");
+  if (!$("dlg").open) $("dlg").showModal();
+  fillPhotos($("dBody"));
+}
+$("dClose").addEventListener("click", function () { $("dlg").close(); });
+$("dlg").addEventListener("close", function () { cur = null; act = ""; dNote = ""; });
+function ev(r, type, o) { return Object.assign({ "時間": nowStr(), "類型": type, "巡查編號": r.id, "廠區": r.plant, "巡查日期": r.date, "權責單位": r.dept, "姓名": ME.name, "工號": myId }, o || {}); }
+$("dBody").addEventListener("input", function (e) { var n = e.target.closest("[data-fixnote]"); if (n && cur) FIXN[cur + ":" + n.dataset.fixnote] = n.value; });
+$("dBody").addEventListener("change", async function (e) {
+  var inp = e.target.closest("[data-fixph]"); if (!inp || !cur) return; var f = inp.files[0]; if (!f) return;
+  var k = cur + ":" + inp.dataset.fixph, b = await shrink(f); if (FIXL[k]) URL.revokeObjectURL(FIXL[k].url);
+  FIXL[k] = { blob: b, url: URL.createObjectURL(b) }; openRec(cur);
+});
+$("dBody").addEventListener("click", async function (e) {
+  var t = e.target.closest("button"); if (!t || t.classList.contains("zoom")) return;
+  var r = ALL.find(function (x) { return x.id === cur; }); if (!r) return;
+  var dm = function (s) { var m = $("dMsg"); if (m) { m.textContent = s; m.hidden = !s; } };
+  var id = t.id;
+  try {
+    if (id === "doSign") { act = "sign"; openRec(cur); return; }
+    if (id === "doRet") { act = "ret"; openRec(cur); return; }
+    if (id === "doDel") { act = "del"; openRec(cur); return; }
+    if (id === "actCancel") { act = ""; openRec(cur); return; }
+    if (id === "doEdit") { loadForEdit(r); return; }
+    if (id === "signOk") { if (!canApprove(r)) return; var dl = $("dlDate") ? $("dlDate").value : ""; t.disabled = true; await send([ev(r, "簽核", { "期限": dl })]); act = ""; dNote = openNg(r) ? "已完成簽核，缺失已列入改善追蹤。" : "已完成簽核，可以匯出 PDF。"; openRec(cur); return; }
+    if (id === "retOk") { var why = $("retWhy").value.trim(); if (!why) return dm("請填寫退回原因。"); t.disabled = true; await send([ev(r, "退回", { "內容": why })]); act = ""; dNote = "已退回給檢查人員修改。"; openRec(cur); return; }
+    if (id === "delOk") { var w2 = $("delWhy").value.trim(); if (!w2) return dm("請填寫刪除原因。"); t.disabled = true; await send([ev(r, "刪除", { "內容": w2 })]); act = ""; $("dlg").close(); flash("已刪除紀錄。需要時可在「已刪除」中復原。"); return; }
+    if (id === "doRestore") { t.disabled = true; await send([ev(r, "復原")]); dNote = "已復原紀錄。"; openRec(cur); return; }
+    if (id === "dlSave") { var v = $("dlEdit").value; if (!v) return dm("請選擇日期。"); t.disabled = true; await send([ev(r, "期限", { "期限": v })]); dNote = "改善期限已更新為 " + v + "。"; openRec(cur); return; }
+    if (id === "doPdf") { t.disabled = true; t.textContent = "準備 PDF 中…"; await exportPdf(r); t.disabled = false; t.textContent = "匯出 PDF"; return; }
+    if (id === "doCopy") {
+      var s = [r.plant + " " + CONFIG.formName + " " + r.date, "檢查人員：" + r.inspector + "　權責單位：" + (r.dept || "—"), "異常 " + r.ngCount + " 項："].concat((r.items || []).map(function (x, i) { return x.r === "ng" ? (i + 1) + ". " + T[i][1] + "\n   → " + x.note + "（" + fixSt(x) + "）" : ""; }).filter(Boolean), [r.other ? "其他：" + r.other : "", dlOf(r) ? "改善期限：" + dlOf(r) : "", "狀態：" + stTag(r)[1]]).filter(Boolean).join("\n");
+      try { await navigator.clipboard.writeText(s); dm("已複製，可貼到 LINE 或 Email。"); } catch (err) { dm("無法自動複製，請手動選取。"); } return;
+    }
+    var di = t.dataset;
+    if (di.fix != null || di.ok != null || di.no != null) {
+      var i = +(di.fix != null ? di.fix : di.ok != null ? di.ok : di.no), n = $("dBody").querySelector("[data-fixnote='" + i + "']"), note = (n ? n.value : "").trim(), k = cur + ":" + i, photos = [], pn = "";
+      if (FIXL[k] && di.no == null) { pn = "巡查_" + r.id + "_" + (i + 1) + "_fix_" + Date.now().toString(36) + ".jpg"; photos.push({ name: pn, data: await toB64(FIXL[k].blob) }); }
+      if (di.fix != null) {
+        if (!note) { dm("請先填寫第 " + (i + 1) + " 項的改善說明。"); if (n) { n.focus(); n.classList.add("need"); } return; }
+        t.disabled = true; t.textContent = "送出中…";
+        await send([ev(r, canClose(r) ? "結案" : "回報改善", { "項次": i + 1, "內容": note, "照片": pn, "資料": JSON.stringify({ owner: ME.name, fixDate: today() }) })], photos);
+      } else if (di.ok != null) { t.disabled = true; await send([ev(r, "結案", { "項次": i + 1 })]); }
+      else { if (!note) { dm("退回重做請填寫原因。"); if (n) { n.focus(); n.classList.add("need"); } return; } t.disabled = true; await send([ev(r, "退回重做", { "項次": i + 1, "內容": note })]); }
+      if (FIXL[k]) { URL.revokeObjectURL(FIXL[k].url); delete FIXL[k]; } delete FIXN[k];
+      openRec(cur); return;
+    }
+  } catch (err) { dm("儲存失敗（" + (err.message || err) + "），請再試一次。"); t.disabled = false; }
+});
+document.addEventListener("click", function (e) { var z = e.target.closest(".zoom"); if (!z) return; e.preventDefault(); var u = z.dataset.zoom || (z.querySelector("img") || {}).src; if (!u) return; $("lbImg").src = u; $("lb").showModal(); });
+$("lbClose").addEventListener("click", function () { $("lb").close(); });
+$("lb").addEventListener("click", function (e) { if (e.target === $("lb") || e.target === $("lbImg")) $("lb").close(); });
+
+/* ---------- PDF（列印視窗，照片一起放進去） ---------- */
+function b64url(u) { return fetch(u).then(function (r) { return r.blob(); }).then(function (b) { return new Promise(function (ok) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.readAsDataURL(b); }); }); }
+async function exportPdf(r) {
+  var w = window.open("", "_blank"); if (!w) { alert("瀏覽器擋住了新視窗，請允許彈出視窗。"); return; }
+  w.document.write("<p style='font-family:sans-serif;padding:20px'>準備中（讀取照片）…</p>");
+  var pics = {};
+  for (var i = 0; i < r.items.length; i++) { var x = r.items[i]; if (x.r !== "ng") continue; for (var nm of [x.photo, x.fixPhoto]) if (nm) { try { pics[nm] = await b64url(await photoUrl(nm)); } catch (e) {} } }
+  var cat = "", rows = r.items.map(function (x, i) { var c = T[i][0], g = c !== cat ? "<tr class='g'><td colspan='4'>" + esc(c) + "</td></tr>" : ""; cat = c; return g + "<tr><td class='c'>" + (i + 1) + "</td><td>" + esc(T[i][1]) + "</td><td class='c" + (x.r === "ng" ? " x" : "") + "'>" + (x.r === "ng" ? "異常✕" : "正常✓") + "</td><td>" + (x.r === "ng" ? "缺失：" + esc(x.note) : esc(x.note || "")) + "</td></tr>"; }).join("");
+  var fx = r.items.map(function (x, i) { return x.r === "ng" ? "<tr><td class='c'>" + (i + 1) + "</td><td>" + esc(x.note) + "</td><td>" + esc(x.fixNote || "") + "</td><td>" + esc(x.owner || x.claimedBy || "") + "</td><td class='c'>" + esc(x.fixDate || "") + "</td><td>" + esc(x.confirmedBy ? x.confirmedBy + " " + String(x.confirmedAt).slice(0, 10) : fixSt(x)) + "</td></tr>" : ""; }).join("");
+  var ph = r.items.map(function (x, i) { return x.r === "ng" && (pics[x.photo] || pics[x.fixPhoto]) ? "<div class='pp'><div>第 " + (i + 1) + " 項：" + esc(x.note) + "</div><div class='pr'>" + (pics[x.photo] ? "<figure><img src='" + pics[x.photo] + "'><figcaption>改善前</figcaption></figure>" : "") + (pics[x.fixPhoto] ? "<figure><img src='" + pics[x.fixPhoto] + "'><figcaption>改善後" + (x.fixNote ? "：" + esc(x.fixNote) : "") + "</figcaption></figure>" : "") + "</div></div>" : ""; }).join("");
+  var css = "@page{size:A4;margin:12mm}body{font-family:'標楷體','DFKai-SB','BiauKai',serif;color:#000;font-size:11pt}h1{font-size:18pt;text-align:center;margin:4px 0;font-weight:normal}" +
+    ".hd{display:flex;justify-content:space-between;align-items:center}.hd img{height:9mm}.mt{display:flex;justify-content:space-between;margin:6px 0}table{border-collapse:collapse;width:100%;font-size:10pt}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top;font-weight:normal}th{background:#eee}" +
+    "td.c{text-align:center;white-space:nowrap}tr.g td{background:#f2f2f2}.x{color:#c00}.sg{display:flex;gap:16px;margin-top:14px}.sg div{flex:1;border-bottom:1px solid #000;padding:4px 0}" +
+    "h2{font-size:13pt;font-weight:normal;margin:14px 0 4px}.pp{margin-top:10px;page-break-inside:avoid}.pr{display:flex;gap:14px}figure{margin:4px 0}figure img{width:80mm;height:60mm;object-fit:contain;border:1px solid #999}figcaption{font-size:9pt}tr{page-break-inside:avoid}";
+  w.document.open();
+  w.document.write("<!DOCTYPE html><html lang='zh-Hant'><head><meta charset='UTF-8'><title>" + esc(CONFIG.formName + "_" + r.plant + "_" + r.date) + "</title><style>" + css + "</style></head><body>" +
+    "<div class='hd'><img src='" + document.querySelector(".plate img").src + "'><span>" + esc(CONFIG.formCode) + "</span></div><h1>" + esc(CONFIG.formName) + "</h1>" +
+    "<div class='mt'><span>巡檢廠區：" + esc(r.plant) + "</span><span>權責單位：" + esc(r.dept) + "</span><span>巡檢日期：" + esc(r.date) + "</span></div>" +
+    "<table><thead><tr><th style='width:9mm'>項次</th><th>檢查內容</th><th style='width:16mm'>檢查結果</th><th style='width:55mm'>備註</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+    (r.other ? "<p>其他：" + esc(r.other) + "</p>" : "") +
+    (fx ? "<h2>缺失改善紀錄" + (dlOf(r) ? "（改善期限：" + esc(dlOf(r)) + "）" : "") + "</h2><table><thead><tr><th style='width:9mm'>項次</th><th>缺失內容</th><th>改善方式</th><th style='width:20mm'>負責人</th><th style='width:22mm'>完成日</th><th style='width:30mm'>確認結案</th></tr></thead><tbody>" + fx + "</tbody></table>" : "") +
+    "<div class='sg'><div>主管簽核：" + esc(r.approver || "") + "（電子簽核）　" + esc(String(r.approvedAt || "").slice(0, 10)) + "</div><div>檢查人員：" + esc(r.inspector) + "</div></div>" +
+    (ph ? "<h2>異常照片</h2>" + ph : "") + "<script>setTimeout(function(){window.print()},500)<\/script></body></html>");
+  w.document.close();
+}
+
+/* ---------- Excel 報告／缺失改善單 ---------- */
+function loadExcelJS() { if (window.ExcelJS) return Promise.resolve(); return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+function xm(t) { $("xMsg").textContent = t; $("xMsg").hidden = !t; }
+function dl(name, buf) { var u = URL.createObjectURL(new Blob([buf])), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 3000); }
+function applyFont(wb) { wb.worksheets.forEach(function (ws) { ws.eachRow({ includeEmpty: true }, function (row) { row.eachCell({ includeEmpty: true }, function (c) { c.font = Object.assign({ size: 12 }, c.font || {}, { name: "標楷體" }); }); }); }); }
+$("doXlsx").addEventListener("click", async function () {
+  var m = $("xMonth").value, fp = $("fPlant").value; if (!m) return xm("請先選擇月份。");
+  var L = RECS.filter(function (r) { return String(r.date).slice(0, 7) === m && (!fp || r.plant === fp); }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+  if (!L.length) return xm("這個月份沒有巡查紀錄。");
+  var b = this; b.disabled = true; b.textContent = "產生中…"; xm("");
+  try {
+    await loadExcelJS(); var wb = new window.ExcelJS.Workbook(), thin = { style: "thin", color: { argb: "FF999999" } }, bd = { top: thin, left: thin, bottom: thin, right: thin };
+    var sheet = function (name, widths, rows, hdr) { var ws = wb.addWorksheet(name); ws.columns = widths.map(function (w) { return { width: w }; }); rows.forEach(function (v) { ws.addRow(v); }); ws.eachRow(function (row, rn) { row.eachCell(function (c) { c.alignment = { vertical: "top", wrapText: true }; if (rn >= hdr) c.border = bd; if (rn === hdr) { c.font = { bold: true }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE7E6E6" } }; } }); }); ws.views = [{ state: "frozen", ySplit: hdr }]; return ws; };
+    sheet("總覽", [12, 8, 12, 12, 9, 10, 12, 9, 12, 12, 12, 30], [["日期", "廠區", "檢查人員", "權責單位", "異常項數", "未結案項數", "改善期限", "逾期項數", "狀態", "簽核人", "簽核日期", "其他"]].concat(L.map(function (r) { return [r.date, r.plant, r.inspector, r.dept, r.ngCount, openNg(r), dlOf(r), lateNg(r), stTag(r)[1], r.approver || "", String(r.approvedAt || "").slice(0, 10), r.other || ""]; })), 1);
+    var ng = [["日期", "廠區", "權責單位", "項次", "分類", "檢查內容", "缺失內容", "改善狀態", "改善期限", "是否逾期", "改善方式", "改善負責人", "改善完成日", "確認結案"]];
+    L.forEach(function (r) { r.items.forEach(function (x, i) { if (x.r === "ng") ng.push([r.date, r.plant, r.dept, i + 1, T[i][0], T[i][1], x.note, fixSt(x), dlOf(r), !x.fixed && dlOf(r) && dlOf(r) < today() ? "逾期" : "", x.fixNote || "", x.owner || x.claimedBy || "", x.fixDate || "", x.confirmedBy ? x.confirmedBy + " " + String(x.confirmedAt).slice(0, 10) : ""]); }); });
+    sheet("缺失明細", [12, 8, 12, 6, 14, 40, 30, 10, 12, 8, 30, 12, 12, 18], ng, 1);
+    var used = {};
+    L.forEach(function (r) {
+      var rows = [[CONFIG.company], [CONFIG.formName], ["巡檢廠區", r.plant, "巡檢日期", r.date], ["檢查人員", r.inspector, "權責單位", r.dept], [], ["分類", "項次", "檢查內容", "檢查結果", "備註"]];
+      r.items.forEach(function (x, i) { rows.push([T[i][0], i + 1, T[i][1], x.r === "ng" ? "異常✕" : "正常✓", x.r === "ng" ? "缺失：" + x.note + (x.fixNote ? "\n改善方式：" + x.fixNote : "") + "\n改善狀態：" + fixSt(x) : (x.note || "")]); });
+      var base = (String(r.date).slice(5) + " " + r.plant).replace(/[\\\/\?\*\[\]:]/g, "-"), nm = base, k = 2; while (used[nm]) nm = base + "(" + (k++) + ")"; used[nm] = 1;
+      var ws = sheet(nm, [16, 6, 56, 10, 44], rows, 6); ws.addRow([]); ws.addRow(["其他", r.other || ""]); ws.addRow(["狀態", stTag(r)[1], "主管簽核", r.approver ? r.approver + " " + String(r.approvedAt).slice(0, 10) : ""]);
+    });
+    applyFont(wb); dl("巡檢紀錄_" + m + (fp ? "_" + fp : "") + ".xlsx", await wb.xlsx.writeBuffer()); xm("已下載 Excel 報告。");
+  } catch (e) { xm("無法產生 Excel，請確認網路後再試一次。"); }
+  b.disabled = false; b.textContent = "匯出 Excel 報告";
+});
+var DH = ["編號（請勿修改）", "巡檢日期", "廠區", "項次", "分類", "檢查內容", "異常說明", "異常照片", "檢查人員", "權責單位", "要求完成日", "改善負責人", "改善說明", "改善完成日", "改善狀態"], STL = ["待改善", "改善中", "已改善"];
+function cv(v) { if (v == null) return ""; if (v instanceof Date) return ymd(new Date(v.getTime() + v.getTimezoneOffset() * 60000)); if (typeof v === "object") { if (Array.isArray(v.richText)) return v.richText.map(function (t) { return t.text || ""; }).join(""); if (v.text != null) return cv(v.text); if (v.result != null) return cv(v.result); return ""; } return String(v).trim(); }
+function dv(v) { if (v == null || v === "") return ""; if (v instanceof Date) return cv(v); if (typeof v === "number" && v > 20000) { var d = new Date(Math.round((v - 25569) * 864e5)); return d.getUTCFullYear() + "-" + p2(d.getUTCMonth() + 1) + "-" + p2(d.getUTCDate()); } var t = cv(v).replace(/[./年月]/g, "-").replace(/日$/, ""), m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); return m ? m[1] + "-" + p2(m[2]) + "-" + p2(m[3]) : t.slice(0, 20); }
+$("doDef").addEventListener("click", async function () {
+  var m = $("xMonth").value, fp = $("fPlant").value; if (!m) return xm("請先選擇月份。");
+  var D = []; RECS.forEach(function (r) { if (r.status !== "approved" || String(r.date).slice(0, 7) !== m || (fp && r.plant !== fp)) return; r.items.forEach(function (x, i) { if (x.r === "ng" && !x.fixed && x.progress !== "待確認") D.push({ r: r, x: x, i: i }); }); });
+  if (!D.length) return xm("這個月份沒有待改善的缺失（只有主管已簽核的紀錄才會列入）。");
+  var b = this; b.disabled = true; b.textContent = "產生中…"; xm("");
+  try {
+    await loadExcelJS(); var wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("缺失改善單", { views: [{ state: "frozen", ySplit: 3 }], pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
+    ws.columns = [14, 11, 9, 6, 14, 40, 30, 17, 10, 10, 13, 13, 36, 13, 12].map(function (w) { return { width: w }; });
+    ws.mergeCells("A1:O1"); ws.mergeCells("A2:O2");
+    ws.getCell("A1").value = "缺失改善單　" + m + (fp ? "　" + fp : "") + "　（共 " + D.length + " 項）"; ws.getCell("A1").font = { bold: true, size: 14 };
+    ws.getCell("A2").value = "請在「要求完成日」前完成改善，並填寫黃色欄位（改善負責人、改善說明、改善完成日、改善狀態）。填好後存檔回傳，由環安匯入系統。";
+    var thin = { style: "thin", color: { argb: "FF999999" } }, bd = { top: thin, left: thin, bottom: thin, right: thin }, hr = ws.getRow(3); hr.values = DH; hr.height = 30;
+    hr.eachCell(function (c, n) { c.font = { bold: true }; c.border = bd; c.alignment = { vertical: "middle", horizontal: "center", wrapText: true }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: n >= 12 ? "FFFFE699" : n === 11 ? "FFF8CBAD" : "FFE7E6E6" } }; });
+    for (var k = 0; k < D.length; k++) {
+      var r = D[k].r, x = D[k].x, i = D[k].i, rn = 4 + k, rw = ws.getRow(rn);
+      rw.values = [r.id + "|" + i, r.date, r.plant, i + 1, T[i][0], T[i][1], x.note, x.photo ? "" : "（無）", r.inspector, r.dept, dlOf(r) || "（未設定）", x.owner || "", x.fixNote || "", null, x.progress || "待改善"];
+      rw.eachCell({ includeEmpty: true }, function (c, n) { if (n > 15) return; c.border = bd; c.alignment = { vertical: "top", wrapText: true }; if (n >= 12) { c.protection = { locked: false }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2CC" } }; } if (n === 14) c.numFmt = "yyyy-mm-dd"; });
+      rw.getCell(15).dataValidation = { type: "list", allowBlank: true, formulae: ['"' + STL.join(",") + '"'] };
+      rw.height = x.photo ? 72 : 34;
+      if (x.photo) { try { var u = await photoUrl(x.photo), buf = await (await fetch(u)).arrayBuffer(), im = wb.addImage({ buffer: buf, extension: "jpeg" }); ws.addImage(im, { tl: { col: 7.05, row: rn - 1 + 0.05 }, ext: { width: 118, height: 88 }, editAs: "oneCell" }); } catch (e) { rw.getCell(8).value = "（照片請至系統查看）"; } }
+    }
+    ws.getColumn(1).hidden = true;
+    await ws.protect("", { selectLockedCells: true, selectUnlockedCells: true, formatColumns: true, formatRows: true, autoFilter: true });
+    applyFont(wb); dl("缺失改善單_" + m + (fp ? "_" + fp : "") + ".xlsx", await wb.xlsx.writeBuffer()); xm("已下載缺失改善單。");
+  } catch (e) { xm("無法產生缺失改善單，請確認網路後再試一次。"); }
+  b.disabled = false; b.textContent = "匯出缺失改善單";
+});
+var impPlan = null;
+function ib(h) { $("impBox").innerHTML = h; $("impBox").hidden = !h; }
+$("impF").addEventListener("change", async function (e) {
+  var f = e.target.files[0]; e.target.value = ""; if (!f) return; impPlan = null; ib("讀取中…");
+  try {
+    await loadExcelJS(); var wb = new window.ExcelJS.Workbook(); await wb.xlsx.load(await f.arrayBuffer());
+    var ws = wb.getWorksheet("缺失改善單") || wb.worksheets[0], hrow = 0, col = {};
+    for (var r = 1; r <= 10 && !hrow; r++) ws.getRow(r).eachCell(function (c) { if (cv(c.value) === DH[0]) hrow = r; });
+    if (!hrow) return ib("這個檔案不是系統匯出的缺失改善單，無法匯入。");
+    ws.getRow(hrow).eachCell(function (c, n) { col[cv(c.value)] = n; });
+    var g = function (row, h) { return col[h] ? row.getCell(col[h]).value : null; }, plan = [], miss = 0, skip = 0;
+    for (var r2 = hrow + 1; r2 <= ws.rowCount; r2++) {
+      var row = ws.getRow(r2), id = cv(g(row, DH[0])); if (!id) continue;
+      var p = id.lastIndexOf("|"), rid = id.slice(0, p), i = +id.slice(p + 1), rec = RECS.find(function (x) { return x.id === rid; }), it = rec && rec.items[i];
+      if (!it || it.r !== "ng") { miss++; continue; } if (it.fixed) { skip++; continue; }
+      var st = cv(g(row, "改善狀態")); if (STL.indexOf(st) < 0) st = "待改善";
+      var d = { owner: cv(g(row, "改善負責人")).slice(0, 60), fixNote: cv(g(row, "改善說明")).slice(0, 1000), done: dv(g(row, "改善完成日")), st: st };
+      if (st === "待改善" && !d.owner && !d.fixNote) continue;
+      plan.push({ rec: rec, i: i, d: d });
+    }
+    if (!plan.length) return ib("檔案裡沒有新的改善回覆可以匯入" + (skip ? "（" + skip + " 項已改善）" : "") + (miss ? "；" + miss + " 列找不到對應紀錄" : "") + "。");
+    impPlan = plan; ib("<b>讀到 " + plan.length + " 筆改善回覆。</b>回報「已改善」的會變成待確認，需要再按確認結案。<div class='acts'><button type='button' class='pri' id='impOk'>確認寫入系統</button><button type='button' id='impNo'>取消</button></div>");
+  } catch (err) { ib("無法讀取這個檔案，請確認是系統匯出的 .xlsx 缺失改善單。"); }
+});
+$("impBox").addEventListener("click", async function (e) {
+  if (e.target.id === "impNo") { impPlan = null; ib(""); return; }
+  if (e.target.id !== "impOk" || !impPlan) return; e.target.disabled = true; e.target.textContent = "寫入中…";
+  try { await send(impPlan.map(function (p) { return ev(p.rec, "匯入回覆", { "項次": p.i + 1, "內容": p.d.fixNote, "資料": JSON.stringify(p.d) }); })); ib("已寫入 " + impPlan.length + " 筆改善回覆。回報「已改善」的項目請到「待我處理」確認結案。"); }
+  catch (err) { ib("寫入失敗（" + (err.message || err) + "），請再試一次。"); }
+  impPlan = null;
+});
+
+/* ---------- 頁面切換 ---------- */
+function route() {
+  var h = location.hash, r = h === "#records", d = h === "#defects", n = !r && !d && canInspect;
+  if (!r && !d && !canInspect) { location.hash = "defects"; return; }
+  $("vNew").hidden = !n; $("vRec").hidden = !r; $("vDef").hidden = !d; $("bar").hidden = !n;
+  $("tNew").classList.toggle("on", n); $("tRec").classList.toggle("on", r); $("tDef").classList.toggle("on", d);
+}
+window.addEventListener("hashchange", route);
+if (!ME) { $("vGate").hidden = false; return; }
+$("tabs").hidden = false; $("tNew").hidden = !canInspect;
+$("plant").innerHTML = "<option value=''>請選擇廠區</option>" + CONFIG.plants.map(function (p) { return "<option>" + p + "</option>"; }).join("");
+plantOpts($("fPlant"), ""); plantOpts($("dPlant"), "");
+$("dDept").innerHTML = "<option value=''>全部權責單位</option>" + CONFIG.depts.map(function (d) { return "<option" + (!isAdmin && d === ME.dept ? " selected" : "") + ">" + esc(d) + "</option>"; }).join("");
+$("deptList").innerHTML = CONFIG.depts.map(function (d) { return "<option value='" + esc(d) + "'>"; }).join("");
+$("expBox").hidden = !isAdmin; $("xMonth").value = today().slice(0, 7);
+setMeta(); renderItems(); renderEditBar(); route(); load();
+})();
+</script>
+</body>
+</html>
