@@ -200,10 +200,11 @@ const CONFIG = {
   td.c-rest { background: #f1f5f9; color: #64748b; font-size: 12px; font-weight: 700; }
   .legend { font-size: 12px; color: var(--muted); margin-top: 8px; }
   .qrs { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; margin-top: 14px; }
+  @media screen and (max-width: 560px) { .qrs { grid-template-columns: minmax(0, 1fr); } .qr { min-width: 0; } }
   .qr { background: #fff; border: 2px solid var(--brand); border-radius: 16px; padding: 14px; text-align: center; break-inside: avoid; }
   .qr h3 { margin: 4px 0 2px; font-size: 20px; }
   .qr .d { color: var(--muted); font-size: 13px; }
-  .qr .im { margin: 8px auto; width: 190px; height: 190px; }
+  .qr .im { margin: 8px auto; width: 190px; max-width: 100%; aspect-ratio: 1; height: auto; }
   .qr .im img, .qr .im svg { width: 100%; height: 100%; }
   .qr .t { font-weight: 800; color: var(--brand); font-size: 15px; }
   .qr .u { font-size: 9px; color: #94a3b8; word-break: break-all; margin-top: 4px; }
@@ -305,7 +306,7 @@ const CONFIG = {
         <button type="button" class="pri" id="btnPdf">下載 PDF</button>
         <button type="button" class="sec" id="btnTb">匯出 ETB3903 Excel</button>
         <button type="button" class="sec" id="btnRaw">匯出明細 Excel</button>
-        <button type="button" class="sec" id="btnRestOpen">排休登記</button>
+        <button type="button" class="sec hidden" id="btnRestOpen">排休登記</button>
         <button type="button" class="sec hidden" id="btnBackOpen">補登過往紀錄</button>
         <button type="button" class="sec" id="btnQrPage" onclick="location.search='?view=qr'">列印各區 QR Code</button>
       </div>
@@ -337,7 +338,7 @@ const CONFIG = {
         <div id="backMsg" class="msg hidden"></div>
       </div>
       <div id="restBox" class="signbox hidden">
-        <div class="sbh"><b>排休／停工登記</b><span>登記後那天不算漏檢，報表顯示「休」。可事先登記，也可事後補登；每筆都會記錄登記人。</span></div>
+        <div class="sbh"><b>排休／停工登記</b><span>限勞安室、管理部、集團管理處。登記後那天不算漏檢，報表顯示「休」。可事先登記，也可事後補登；每筆都會記錄登記人。</span></div>
         <div class="bar" style="margin-top:10px;align-items:flex-start">
           <div><label class="f" for="rsDate">日期</label><input type="date" id="rsDate"></div>
           <div style="flex:2 1 260px"><label class="f">區域</label><div class="items" id="rsAreas"></div></div>
@@ -757,7 +758,7 @@ const CONFIG = {
   $("btnBackOpen").onclick = function () { $("backBox").classList.contains("hidden") ? openBack() : $("backBox").classList.add("hidden"); };
   $("btnBack").onclick = doBack;
   $("btnBackClose").onclick = function () { $("backBox").classList.add("hidden"); };
-  function restAreas() { return CONFIG.areas.filter(function (a) { return isAdmin() || (ME && a.dept === ME.dept); }); }
+  function restAreas() { return isAdmin() ? CONFIG.areas.slice() : []; }
   function paintRestList() {
     var ym = $("mon").value, out = [];
     Object.keys(RESTS).forEach(function (k) {
@@ -784,6 +785,7 @@ const CONFIG = {
     var d = $("rsDate").value, m = $("restMsg"), codes = Array.prototype.slice.call(document.querySelectorAll("#rsAreas input:checked")).map(function (c) { return c.value; });
     m.className = "msg err";
     if (!ME) { m.textContent = "請先從平台登入。"; return; }
+    if (!isAdmin()) { m.textContent = "只有勞安室、管理部、集團管理處可以登記排休。"; return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { m.textContent = "請選擇日期。"; return; }
     if (!codes.length) { m.textContent = "請勾選至少一個區域。"; return; }
     var now = new Date(), t = ymd(now) + " " + hm(now) + ":" + p2(now.getSeconds());
@@ -820,7 +822,7 @@ const CONFIG = {
     deps.forEach(function (x) { var o = document.createElement("option"); o.value = o.textContent = x; $("fDept").appendChild(o); });
     /* 從平台「待我簽核」點進來：帶入月份／部門 */
     var QS = new URLSearchParams(location.search); if (/^\d{4}-\d{2}$/.test(QS.get("mon") || "")) $("mon").value = QS.get("mon"); if (QS.get("dept") && deps.indexOf(QS.get("dept")) >= 0) $("fDept").value = QS.get("dept");
-    if (isAdmin()) { if (deps.indexOf(ME.dept) >= 0) $("fDept").value = ME.dept; $("btnBackOpen").classList.remove("hidden"); }
+    if (isAdmin()) { if (deps.indexOf(ME.dept) >= 0) $("fDept").value = ME.dept; $("btnBackOpen").classList.remove("hidden"); $("btnRestOpen").classList.remove("hidden"); }
     else {
       /* 一般同仁：全部區域都看得到；下載只限自己部門，不能匯出明細、不能印 QR Code */
       if (deps.indexOf(ME.dept) >= 0) $("fDept").value = ME.dept;
@@ -954,7 +956,7 @@ const CONFIG = {
     try {
       await xlsx(); var X = window.XLSX, wb = X.utils.book_new(), used = {}, ym = $("mon").value;
       areasShown().forEach(function (a) { X.utils.book_append_sheet(wb, tb3903Sheet(a, ym), safeName(a.name, used)); });
-      X.writeFile(wb, "ETB3903_水電檢查記錄表_" + ym + fileTag() + ".xlsx");
+      window.saveFileUI(new Blob([X.write(wb, { bookType: "xlsx", type: "array", cellStyles: true })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), "ETB3903_水電檢查記錄表_" + ym + fileTag() + ".xlsx");
     } catch (e) { alert("匯出失敗：" + (e.message || e)); }
   };
   $("btnRaw").onclick = async function () {
@@ -965,7 +967,7 @@ const CONFIG = {
       ROWS.filter(function (r) { return r.d.slice(0, 7) === ym && codes[r.code]; }).sort(function (a, b) { return a.t < b.t ? -1 : 1; })
           .forEach(function (r) { aoa.push([r.t, r.d, r.code, r.area, r.res, r.items, r.desc, r.na.join("、"), r.who]); });
       var wb = X.utils.book_new(), ws = X.utils.aoa_to_sheet(aoa); ws["!cols"] = [{ wch: 17 }, { wch: 11 }, { wch: 16 }, { wch: 18 }, { wch: 10 }, { wch: 22 }, { wch: 30 }, { wch: 22 }, { wch: 10 }];
-      X.utils.book_append_sheet(wb, ws, "明細"); X.writeFile(wb, "水電點檢明細_" + ym + fileTag() + ".xlsx");
+      X.utils.book_append_sheet(wb, ws, "明細"); window.saveFileUI(new Blob([X.write(wb, { bookType: "xlsx", type: "array", cellStyles: true })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), "水電點檢明細_" + ym + fileTag() + ".xlsx");
     } catch (e) { alert("匯出失敗：" + (e.message || e)); }
   };
 
@@ -991,6 +993,36 @@ const CONFIG = {
   var code = Q.get("a"), view = Q.get("view");
   if (code) initScan(code); else if (view === "qr") { if (isAdmin()) initQr(); else gate(); } else initRec();
   if (!code) flush();
+})();
+</script>
+<script>
+/* 匯出檔案：電腦直接下載；手機開一個頁內畫面（有返回鍵），再按「儲存／分享」 */
+(function () {
+  function isPhone() { return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); }
+  function dl(blob, name) { var u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+  window.saveFileUI = function (blob, name) {
+    if (!isPhone()) return dl(blob, name);
+    var file = null; try { file = new File([blob], name, { type: blob.type }); } catch (e) {}
+    var canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+    var u = URL.createObjectURL(blob);
+    var d = document.createElement("dialog"); d.id = "fileWrap";
+    d.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#f3f4f6;font-family:inherit";
+    d.innerHTML = "<div style='display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;background:#111827;color:#fff'>" +
+      "<button type='button' id='fwBack' style='min-height:42px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:#fff;color:#111;font:inherit;font-weight:800;padding:0 14px'>← 返回</button><b style='flex:1;font-size:15px'>Excel 已準備好</b></div>" +
+      "<div style='padding:28px 20px;text-align:center'><div style='font-size:46px'>📊</div><p id='fwName' style='font-weight:800;word-break:break-all;margin:10px 0 6px'></p>" +
+      "<p style='color:#6b7280;font-size:14px;margin:0 0 22px'>" + (canShare ? "按「儲存／分享」後，選「儲存到檔案」或傳到 LINE、Email。" : "按「下載」儲存檔案。") + "</p>" +
+      (canShare ? "<button type='button' id='fwShare' style='display:block;width:100%;max-width:340px;margin:0 auto 12px;min-height:52px;border:0;border-radius:14px;background:#2563eb;color:#fff;font:inherit;font-size:17px;font-weight:800'>儲存／分享</button>" : "") +
+      "<a id='fwDl' style='display:block;width:100%;max-width:340px;box-sizing:border-box;margin:0 auto;min-height:52px;line-height:52px;border-radius:14px;border:2px solid #2563eb;color:#2563eb;background:#fff;font-size:17px;font-weight:800;text-decoration:none'>下載</a></div>";
+    document.body.appendChild(d);
+    d.querySelector("#fwName").textContent = name;
+    var a = d.querySelector("#fwDl"); a.href = u; a.download = name;
+    function close() { try { d.close(); } catch (e) {} d.remove(); document.body.style.overflow = ""; setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+    d.querySelector("#fwBack").onclick = close;
+    d.addEventListener("cancel", function (e) { e.preventDefault(); close(); });
+    var sh = d.querySelector("#fwShare");
+    if (sh) sh.onclick = function () { navigator.share({ files: [file], title: name }).catch(function () {}); };
+    try { d.showModal(); } catch (e) { d.setAttribute("open", ""); }
+  };
 })();
 </script>
 </body>

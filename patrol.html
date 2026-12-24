@@ -701,7 +701,7 @@ async function exportPdf(r) {
 /* ---------- Excel 報告／缺失改善單 ---------- */
 function loadExcelJS() { if (window.ExcelJS) return Promise.resolve(); return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
 function xm(t) { $("xMsg").textContent = t; $("xMsg").hidden = !t; }
-function dl(name, buf) { var u = URL.createObjectURL(new Blob([buf])), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 3000); }
+function dl(name, buf) { if (window.saveFileUI) return window.saveFileUI(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), name); var u = URL.createObjectURL(new Blob([buf])), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 3000); }
 function applyFont(wb) { wb.worksheets.forEach(function (ws) { ws.eachRow({ includeEmpty: true }, function (row) { row.eachCell({ includeEmpty: true }, function (c) { c.font = Object.assign({ size: 12 }, c.font || {}, { name: "標楷體" }); }); }); }); }
 $("doXlsx").addEventListener("click", async function () {
   var m = $("xMonth").value, fp = $("fPlant").value; if (!m) return xm("請先選擇月份。");
@@ -810,6 +810,36 @@ $("dDept").innerHTML = "<option value=''>全部權責單位</option>" + CONFIG.d
 $("deptList").innerHTML = CONFIG.depts.map(function (d) { return "<option value='" + esc(d) + "'>"; }).join("");
 $("expBox").hidden = !isAdmin; $("xMonth").value = today().slice(0, 7);
 setMeta(); renderItems(); renderEditBar(); route(); load();
+})();
+</script>
+<script>
+/* 匯出檔案：電腦直接下載；手機開一個頁內畫面（有返回鍵），再按「儲存／分享」 */
+(function () {
+  function isPhone() { return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); }
+  function dl(blob, name) { var u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+  window.saveFileUI = function (blob, name) {
+    if (!isPhone()) return dl(blob, name);
+    var file = null; try { file = new File([blob], name, { type: blob.type }); } catch (e) {}
+    var canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+    var u = URL.createObjectURL(blob);
+    var d = document.createElement("dialog"); d.id = "fileWrap";
+    d.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#f3f4f6;font-family:inherit";
+    d.innerHTML = "<div style='display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;background:#111827;color:#fff'>" +
+      "<button type='button' id='fwBack' style='min-height:42px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:#fff;color:#111;font:inherit;font-weight:800;padding:0 14px'>← 返回</button><b style='flex:1;font-size:15px'>Excel 已準備好</b></div>" +
+      "<div style='padding:28px 20px;text-align:center'><div style='font-size:46px'>📊</div><p id='fwName' style='font-weight:800;word-break:break-all;margin:10px 0 6px'></p>" +
+      "<p style='color:#6b7280;font-size:14px;margin:0 0 22px'>" + (canShare ? "按「儲存／分享」後，選「儲存到檔案」或傳到 LINE、Email。" : "按「下載」儲存檔案。") + "</p>" +
+      (canShare ? "<button type='button' id='fwShare' style='display:block;width:100%;max-width:340px;margin:0 auto 12px;min-height:52px;border:0;border-radius:14px;background:#2563eb;color:#fff;font:inherit;font-size:17px;font-weight:800'>儲存／分享</button>" : "") +
+      "<a id='fwDl' style='display:block;width:100%;max-width:340px;box-sizing:border-box;margin:0 auto;min-height:52px;line-height:52px;border-radius:14px;border:2px solid #2563eb;color:#2563eb;background:#fff;font-size:17px;font-weight:800;text-decoration:none'>下載</a></div>";
+    document.body.appendChild(d);
+    d.querySelector("#fwName").textContent = name;
+    var a = d.querySelector("#fwDl"); a.href = u; a.download = name;
+    function close() { try { d.close(); } catch (e) {} d.remove(); document.body.style.overflow = ""; setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+    d.querySelector("#fwBack").onclick = close;
+    d.addEventListener("cancel", function (e) { e.preventDefault(); close(); });
+    var sh = d.querySelector("#fwShare");
+    if (sh) sh.onclick = function () { navigator.share({ files: [file], title: name }).catch(function () {}); };
+    try { d.showModal(); } catch (e) { d.setAttribute("open", ""); }
+  };
 })();
 </script>
 </body>
