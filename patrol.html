@@ -680,17 +680,17 @@ async function exportPdf(r) {
   var ph = r.items.map(function (x, i) { return x.r === "ng" && (pics[x.photo] || pics[x.fixPhoto]) ? "<div class='pp'><div>第 " + (i + 1) + " 項：" + esc(x.note) + "</div><div class='pr'>" + (pics[x.photo] ? "<figure><img src='" + pics[x.photo] + "'><figcaption>改善前</figcaption></figure>" : "") + (pics[x.fixPhoto] ? "<figure><img src='" + pics[x.fixPhoto] + "'><figcaption>改善後" + (x.fixNote ? "：" + esc(x.fixNote) : "") + "</figcaption></figure>" : "") + "</div></div>" : ""; }).join("");
   var css = "@page{size:A4;margin:0}body{margin:0 12mm;font-family:'標楷體','DFKai-SB','BiauKai',serif;color:#000;font-size:11pt}h1{font-size:18pt;text-align:center;margin:4px 0;font-weight:normal}" +
     ".hd{display:flex;justify-content:space-between;align-items:center}.hd img{height:9mm}.mt{display:flex;justify-content:space-between;margin:6px 0}table{border-collapse:collapse;width:100%;font-size:10pt}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top;font-weight:normal}th{background:#eee}" +
-    "td.c{text-align:center;white-space:nowrap}tr.g td{background:#f2f2f2}.x{color:#c00}.sg{display:flex;gap:16px;margin-top:14px}.sg div{flex:1;border-bottom:1px solid #000;padding:4px 0}" +
+    "td.c{text-align:center;white-space:nowrap}tr.g td{background:#f2f2f2}.x{color:#c00}.fc{text-align:right;margin-top:10px;font-size:10pt}.sg{display:flex;gap:16px;margin-top:4px}.sg div{flex:1;border-bottom:1px solid #000;padding:4px 0}" +
     "h2{font-size:13pt;font-weight:normal;margin:14px 0 4px}.pp{margin-top:10px;page-break-inside:avoid}.pr{display:flex;gap:14px}figure{margin:4px 0}figure img{width:80mm;height:60mm;object-fit:contain;border:1px solid #999}figcaption{font-size:9pt}tr{page-break-inside:avoid}" +
     "table.pg{border-collapse:collapse;width:100%;font-size:11pt}table.pg>*>tr>td{border:0;padding:0}table.pg>tbody>tr{page-break-inside:auto}table.pg>thead td,table.pg>tfoot td{height:12mm}";
   w.document.open();
   w.document.write("<!DOCTYPE html><html lang='zh-Hant'><head><meta charset='UTF-8'><title>" + esc(CONFIG.formCode + "_" + CONFIG.formName + "_" + r.plant + "_" + r.date) + "</title><style>" + css + "</style></head><body><table class='pg'><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td>" +
-    "<div class='hd'><img src='" + document.querySelector(".plate img").src + "'><span>" + esc(CONFIG.formCode) + "</span></div><h1>" + esc(CONFIG.formName) + "</h1>" +
+    "<div class='hd'><img src='" + document.querySelector(".plate img").src + "'></div><h1>" + esc(CONFIG.formName) + "</h1>" +
     "<div class='mt'><span>巡檢廠區：" + esc(r.plant) + "</span><span>權責單位：" + esc(r.dept) + "</span><span>巡檢日期：" + esc(r.date) + "</span></div>" +
     "<table><thead><tr><th style='width:9mm'>項次</th><th>檢查內容</th><th style='width:16mm'>檢查結果</th><th style='width:55mm'>備註</th></tr></thead><tbody>" + rows + "</tbody></table>" +
     (r.other ? "<p>其他：" + esc(r.other) + "</p>" : "") +
     (fx ? "<h2>缺失改善紀錄" + (dlOf(r) ? "（改善期限：" + esc(dlOf(r)) + "）" : "") + "</h2><table><thead><tr><th style='width:9mm'>項次</th><th>缺失內容</th><th>改善方式</th><th style='width:20mm'>負責人</th><th style='width:22mm'>完成日</th><th style='width:30mm'>確認結案</th></tr></thead><tbody>" + fx + "</tbody></table>" : "") +
-    "<div class='sg'><div>主管簽核：" + esc(r.approver || "") + "（電子簽核）　" + esc(String(r.approvedAt || "").slice(0, 10)) + "</div><div>檢查人員：" + esc(r.inspector) + "</div></div>" +
+    "<div class='fc'>" + esc(CONFIG.formCode) + "</div><div class='sg'><div>主管簽核：" + esc(r.approver || "") + "（電子簽核）　" + esc(String(r.approvedAt || "").slice(0, 10)) + "</div><div>檢查人員：" + esc(r.inspector) + "</div></div>" +
     (ph ? "<h2>異常照片</h2>" + ph : "") + "</td></tr></tbody></table><script>setTimeout(function(){window.print()},500)<\/script></body></html>");
   w.document.close();
 }
