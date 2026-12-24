@@ -59,7 +59,8 @@
     loginLive: true,
     patrolDepts: [],   // 哪些部門看得到「廠區衛生巡查」；留空 [] 代表所有人都看得到（各部門要回覆自己的缺失改善）
     adminDepts: ["管理部", "勞安室", "集團管理處"],   // 哪些部門登入後看得到「管理部專區」
-    healthDepts: ["勞安室", "集團管理處"],                          // 哪些部門登入後看得到「健康檢查資料中心」
+    healthDepts: ["勞安室", "集團管理處"],
+    ehsViewAllDepts: ["集團管理處", "勞安室"],          // EHS 缺失通報：這些部門登入就看得到所有部門的通報                          // 哪些部門登入後看得到「健康檢查資料中心」
     depts: ["勞安室","管理部","製造一部","製造二部","製造三部","光纖部","研發一部","研發二部","研發三部","研發四部",
             "集團管理處","集團人資處","集團資訊處","集團財務處","集團業務中心","專案開發部","工程部","品保部","專利商標部","資材部",
             "品質中心","總經理室","永續發展部"]
@@ -208,7 +209,10 @@
     .hello { margin-bottom: 6px; }
   }
   .ov { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 0 0 14px; }
-  .ov h4 { margin: 0 0 2px; font-size: 16px; } .ov .sub { font-size: 12px; color: var(--muted); margin: 0 0 12px; }
+  .ov h4 { margin: 0 0 2px; font-size: 16px; } .ov .sub { font-size: 12px; color: var(--muted); margin: 8px 0 12px; }
+  .ov .ovt { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0; font: inherit; color: var(--ink); cursor: pointer; text-align: left; min-height: 32px; }
+  .ov .ovt b { font-size: 16px; } .ov .ovt em { font-style: normal; font-size: 12px; font-weight: 800; color: #fff; background: #b42318; border-radius: 99px; padding: 2px 8px; }
+  .ov .ovt span { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; }
   .ov h5 { margin: 16px 0 8px; font-size: 14px; color: var(--ink); }
   .ov .kp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   @media (min-width: 760px) { .ov .kp { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
@@ -1784,8 +1788,10 @@ function loadOneDriveImage(imgElementId, fileName) {
                 
                 const isMyReport = (itemReporterRaw === myName);
                 const isMyDept = myDept && item.reporterName && item.reporterName.includes(`(${myDept})`);
-                
-                if (!isMyReport && !isMyDept) return false;
+                /* 這些部門用「通報人」身分登入，也看得到全部通報 */
+                const viewAll = ((window.__EHS_CFG && window.__EHS_CFG.ehsViewAllDepts) || []).indexOf(myDept) >= 0;
+
+                if (!isMyReport && !isMyDept && !viewAll) return false;
             }
 
             if (currentFilters.factory !== "ALL" && item.factory !== currentFilters.factory) return false;
@@ -4250,7 +4256,10 @@ if ("serviceWorker" in navigator) { window.addEventListener("load", function () 
   };
   function drawOverview(box, K, B, DN, L, now) {
     function kp(label, n, go, note) { if (n == null) return ""; return "<a href='" + esc(go || "#") + "'" + (go && go.indexOf("rec:") === 0 ? " data-rec='" + go.slice(4) + "'" : "") + " class='" + (n > 0 ? "hot" : "") + "'><span>" + esc(label) + "</span><b>" + n + "</b>" + (note ? "<i>" + esc(note) + "</i>" : "") + "</a>"; }
-    var h = "<h4>📊 本月總覽</h4><p class='sub'>" + now.getFullYear() + " 年 " + (now.getMonth() + 1) + " 月 1 日～今天｜紅色＝需要處理</p>";
+    var hot = [K.patLate, K.patOpen, K.fireAb, K.exp, K.powerAb, K.carAb].filter(function (n) { return n > 0; }).length;
+    var shut = false; try { shut = localStorage.getItem("ehs_ov_shut") === "1"; } catch (e) {}
+    var h = "<button type='button' class='ovt' id='ovTog' aria-expanded='" + !shut + "'><b>📊 本月總覽</b>" + (hot ? "<em>" + hot + " 項需處理</em>" : "") + "<span>" + (shut ? "展開 ▾" : "收合 ▴") + "</span></button>" +
+      "<div id='ovBody'" + (shut ? " hidden" : "") + "><p class='sub'>" + now.getFullYear() + " 年 " + (now.getMonth() + 1) + " 月 1 日～今天｜紅色＝需要處理</p>";
     h += "<div class='kp'>" +
       kp("巡查缺失 已逾期", K.patLate, L.patrol ? L.patrol + "#defects" : "") + kp("巡查缺失 改善中", K.patOpen, L.patrol ? L.patrol + "#defects" : "") +
       kp("消防 異常待改善", K.fireAb, "rec:fire") + kp("滅火器 30 天內到期", K.exp, "rec:fire", K.expired ? "含已過期 " + K.expired : "") +
@@ -4279,9 +4288,15 @@ if ("serviceWorker" in navigator) { window.addEventListener("load", function () 
       } else h += "<p class='lo'>目前沒有缺失。</p>";
       h += "</div></div>";
     }
-    h += "</div>";
+    h += "</div></div>";
     box.innerHTML = h;
   }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("#ovTog"); if (!t) return;
+    var b = document.getElementById("ovBody"), shut = !b.hidden; b.hidden = shut;
+    t.setAttribute("aria-expanded", !shut); t.querySelector("span").textContent = shut ? "展開 ▾" : "收合 ▴";
+    try { localStorage.setItem("ehs_ov_shut", shut ? "1" : "0"); } catch (e2) {}
+  });
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("#ovBox a[data-rec]"); if (!a) return;
     e.preventDefault(); if (window.openRecords) window.openRecords("month", a.getAttribute("data-rec"));
