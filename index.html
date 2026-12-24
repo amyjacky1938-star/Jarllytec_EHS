@@ -156,6 +156,31 @@
   .tile.patrol .ic { background: #e6ebf8; color: #1f3b8c; flex-shrink: 0; }
   .tile.patrol .txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .tile.patrol .lock { color: #1f3b8c; background: #e6ebf8; }
+  /* 手機：每張卡片改成一列（圖示在左、文字在右），整齊又不用一直往下滑 */
+  @media (max-width: 759px) {
+    .duo { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .grid, .grid.g3 { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    h3.cat { margin-top: 18px; }
+    a.tile, div.tile { min-height: 0; padding: 14px; border-radius: 16px; }
+    .tile.fire, .tile.water, .tile.power, .tile.gen, .tile.ehs, .tile.rec { display: grid; grid-template-columns: 46px minmax(0, 1fr); column-gap: 14px; row-gap: 2px; align-items: center; }
+    .tile.fire .ic, .tile.water .ic, .tile.power .ic, .tile.gen .ic, .tile.ehs .ic, .tile.rec .ic { grid-row: 1 / span 3; grid-column: 1; }
+    .tile > b, .tile > small, .tile > .onsite { grid-column: 2; }
+    .tile > .onsite { justify-self: start; margin-top: 4px; }
+    .tile b { font-size: 16px; }
+    .tile.patrol, .tile.health, .tile.admin, .tile.items { align-items: center; }
+  }
+  /* 手機：大標題點開才顯示裡面的項目 */
+  @media (max-width: 759px) {
+    h3.cat { margin: 10px 0 0; padding: 0 16px; min-height: 58px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; font-size: 16px; color: var(--ink); letter-spacing: .02em; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+    h3.cat::before { background: var(--brand); height: 18px; }
+    h3.cat::after { content: attr(data-n) " 項　▾"; margin-left: auto; font-size: 13px; font-weight: 700; color: var(--muted); }
+    h3.cat.open { border-radius: 16px 16px 0 0; border-bottom-color: transparent; }
+    h3.cat.open::after { content: attr(data-n) " 項　▴"; }
+    h3.cat + .grid { display: none; margin-top: 0; padding: 4px 10px 10px; background: var(--surface); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 16px 16px; gap: 8px; }
+    h3.cat.open + .grid { display: grid; }
+    h3.cat + .grid a.tile, h3.cat + .grid div.tile { border-color: var(--line) !important; background: var(--bg); padding: 12px; }
+    .hello { margin-bottom: 6px; }
+  }
   .tile.off { opacity: .55; }
   .tile.off small { color: var(--muted); }
   footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 28px; }
@@ -3951,6 +3976,31 @@ function loadOneDriveImage(imgElementId, fileName) {
 <script>
 /* 讓瀏覽器可以「安裝成應用程式」（桌面圖示、獨立視窗） */
 if ("serviceWorker" in navigator) { window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }
+</script>
+<script>
+/* 手機首頁：分類可以收合（記住上次打開哪些） */
+(function () {
+  var OK = "ehs_home_open", open = {};
+  try { open = JSON.parse(localStorage.getItem(OK) || "{}") || {}; } catch (e) {}
+  function count() {
+    Array.prototype.forEach.call(document.querySelectorAll("h3.cat"), function (h) {
+      var g = h.nextElementSibling; if (!g) return;
+      var n = String(g.querySelectorAll(".tile:not(.hidden)").length);
+      if (h.getAttribute("data-n") !== n) h.setAttribute("data-n", n);
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("h3.cat"), function (h) {
+    var k = h.getAttribute("data-t") || h.textContent;
+    h.setAttribute("role", "button"); h.setAttribute("tabindex", "0");
+    if (open[k]) h.classList.add("open");
+    h.setAttribute("aria-expanded", h.classList.contains("open"));
+    function tg() { var o = h.classList.toggle("open"); h.setAttribute("aria-expanded", o); open[k] = o; try { localStorage.setItem(OK, JSON.stringify(open)); } catch (e) {} }
+    h.addEventListener("click", tg);
+    h.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tg(); } });
+  });
+  count(); setTimeout(count, 300); setTimeout(count, 1500);
+  try { var mo = new MutationObserver(count); Array.prototype.forEach.call(document.querySelectorAll(".tile"), function (t) { mo.observe(t, { attributes: true, attributeFilter: ["class"] }); }); } catch (e) {}
+})();
 </script>
 </body>
 </html>
