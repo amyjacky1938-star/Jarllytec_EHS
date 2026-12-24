@@ -39,7 +39,7 @@
       ehsDepts: ["勞安室"]         /* 職安衛人員欄 */
     },
     /* 首頁「本月總覽」（圖表）：哪些部門看得到 */
-    overview: { depts: ["集團管理處"], powerAreas: 28, gens: ["J1-B1F-GEN", "J2-B1F-GEN", "J3-B1F-GEN"] },
+    overview: { depts: ["集團管理處"], ehsApi: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/17/workflows/acb6568a10e14102a5757bb29f168cb7/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=k5iboeskHoq0DBRlgpraZmK85YKe9a2CCu_wQggt-SA", powerAreas: 28, gens: ["J1-B1F-GEN", "J2-B1F-GEN", "J3-B1F-GEN"] },
     /* 首頁「待我簽核」：從各系統讀資料，列出登入者有權簽、但還沒簽的項目
        showDepts：只有這些部門的人首頁會出現（留空＝有簽核權限的人都看得到）
        supervisors：再限定工號，例如 ["200111"]（留空＝不限） */
@@ -215,7 +215,7 @@
   .ov .ovt span { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; }
   .ov h5 { margin: 16px 0 8px; font-size: 14px; color: var(--ink); }
   .ov .kp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  @media (min-width: 760px) { .ov .kp { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  @media (min-width: 760px) { .ov .kp { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
   .ov .kp a { display: block; border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-decoration: none; color: var(--ink); background: var(--bg); }
   .ov .kp a span { display: block; font-size: 12px; color: var(--muted); line-height: 1.3; min-height: 2.6em; }
   .ov .kp a b { font-size: 24px; font-variant-numeric: tabular-nums; } .ov .kp a.hot { border-color: #f5c2c2; background: #fff5f5; } .ov .kp a.hot b { color: #b42318; }
@@ -3819,8 +3819,20 @@ function loadOneDriveImage(imgElementId, fileName) {
     var go = S.month[sys] ? Promise.resolve() : refreshSys(sys);
     return go.then(function () {
       var M = S.month[sys]; if (!M) return null;
+      /* 讀取流程沒有回傳本月點檢清單（例如飲水機）時，改從流水帳算本月誰點過 */
+      if (M.hasDone || !SRC[sys].historyApi) return M.rows;
+      return ensureHist(sys).then(function () {
+        var H = S.hist[sys]; if (!H) return M.rows;
+        var now0 = new Date(), y = now0.getFullYear(), mo = now0.getMonth(), last = {};
+        H.rows.forEach(function (h) { if (!h.d || h.d.getFullYear() !== y || h.d.getMonth() !== mo) return; if (!last[h.id] || h.d > last[h.id].d) last[h.id] = h; });
+        var seen = {}, out = M.rows.map(function (r) { seen[r.id] = 1; var h = last[r.id]; return Object.assign({}, r, { st: h ? (h.st.indexOf("異常") >= 0 ? "ab" : "ok") : "no" }); });
+        Object.keys(last).forEach(function (id) { if (!seen[id]) out.push({ id: id, f: factoryOf(id), st: last[id].st.indexOf("異常") >= 0 ? "ab" : "ok", exp: "" }); });
+        return out;
+      }).catch(function () { return M.rows; });
+    }).then(function (rows) {
+      if (!rows) return null;
       var by = {}, ab = 0, exp30 = 0, expired = 0, now = new Date(), lim = new Date(now.getTime() + 30 * 86400000);
-      (M.rows || []).forEach(function (r) {
+      rows.forEach(function (r) {
         var b = by[r.f] || (by[r.f] = { tot: 0, done: 0, ab: 0 }); b.tot++; if (r.st !== "no") b.done++; if (r.st === "ab") { b.ab++; ab++; }
         if (r.exp) { var d = new Date(String(r.exp).replace(/\//g, "-").replace(" ", "T")); if (!isNaN(d)) { if (d < now) expired++; else if (d <= lim) exp30++; } }
       });
@@ -4203,23 +4215,25 @@ if ("serviceWorker" in navigator) { window.addEventListener("load", function () 
         if (x[0] === "fire") { K.fireAb = r.ab; K.exp = r.exp30 + r.expired; K.expired = r.expired; } else K.waterAb = r.ab;
       }));
     });
-    /* 水電：工作日 × 區域 */
+    /* 水電：只看今天（今日已點區域／應點區域，排休不算） */
     if (P0.power && P0.power.api) jobs.push(read(P0.power.api).then(function (rows) {
-      var start = P0.power.start > ym + "-01" ? P0.power.start : ym + "-01", days = [];
-      for (var d = new Date(start + "T00:00:00"); ymd(d) < today; d.setDate(d.getDate() + 1)) if (d.getDay() % 6) days.push(ymd(d));
-      var done = {}, rest = {}, ab = 0, abDay = {};
+      var done = {}, rest = {}, abDay = {}, ab = 0;
       rows.slice().sort(function (a, b) { return pick(a, "提交時間") < pick(b, "提交時間") ? -1 : 1; }).forEach(function (o) {
-        var res = pick(o, "結果"), d = dnorm(pick(o, "日期")), c = (pick(o, "區域代碼") || pick(o, "區域")).toUpperCase(); if (!d || d.slice(0, 7) !== ym) return;
-        if (res === "排休") rest[c + "|" + d] = 1; else if (res === "取消排休") delete rest[c + "|" + d];
-        else if (res === "全部正常" || res === "有異常") { done[c + "|" + d] = 1; if (res === "有異常" && !abDay[c + "|" + d]) { abDay[c + "|" + d] = 1; ab++; } }
+        var res = pick(o, "結果"), d = dnorm(pick(o, "日期")), c = (pick(o, "區域代碼") || pick(o, "區域")).toUpperCase(); if (d !== today) return;
+        if (res === "排休") rest[c] = 1; else if (res === "取消排休") delete rest[c];
+        else if (res === "全部正常" || res === "有異常") { done[c] = 1; if (res === "有異常" && !abDay[c]) { abDay[c] = 1; ab++; } }
       });
-      var need = 0, got = 0, areas = O.powerAreas || 28;
-      days.forEach(function (d) { need += areas; });
-      Object.keys(rest).forEach(function (k) { if (days.indexOf(k.split("|")[1]) >= 0) need--; });
-      Object.keys(done).forEach(function (k) { if (days.indexOf(k.split("|")[1]) >= 0) got++; });
-      if (need > 0) B.push({ g: "水電", n: "水電（工作日）", done: Math.min(got, need), tot: need, ab: 0, go: L.power ? L.power + "?view=records" : "" });
+      var need = (O.powerAreas || 28) - Object.keys(rest).length, got = Object.keys(done).length;
+      if (need > 0) B.push({ g: "水電", n: "水電（今日）", done: Math.min(got, need), tot: need, ab: 0, go: L.power ? L.power + "?view=records" : "", today: true });
       K.powerAb = ab;
     }).catch(function () {}));
+    /* EHS 缺失通報：未結案件數、超過 14 天的 */
+    if (O.ehsApi) jobs.push(fetch(O.ehsApi, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "GET_DATA" }) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        var list = Array.isArray(d) ? d : (d && d.data) || [], open = 0, old = 0, lim = ymd(new Date(now.getTime() - 14 * 86400000));
+        list.forEach(function (o) { var st = pick(o, "status") || "待處理"; if (st === "已結案" || st === "2") return; open++; var d0 = dnorm(pick(o, "reportTime")); if (d0 && d0 < lim) old++; });
+        K.ehsOpen = open; K.ehsOld = old;
+      }).catch(function () {}));
     /* 發電機：本月點了幾台 */
     if (P0.gen && P0.gen.api) jobs.push(read(P0.gen.api).then(function (rows) {
       var seen = {}; rows.forEach(function (o) { var d = dnorm(pick(o, "日期")), c = pick(o, "設備代碼").toUpperCase(); if (d.slice(0, 7) === ym && pick(o, "結果") !== "主管簽核" && c) seen[c] = 1; });
@@ -4255,20 +4269,20 @@ if ("serviceWorker" in navigator) { window.addEventListener("load", function () 
     Promise.all(jobs.map(function (j) { return j.catch(function () {}); })).then(function () { drawOverview(box, K, B, DN, L, now); });
   };
   function drawOverview(box, K, B, DN, L, now) {
-    function kp(label, n, go, note) { if (n == null) return ""; return "<a href='" + esc(go || "#") + "'" + (go && go.indexOf("rec:") === 0 ? " data-rec='" + go.slice(4) + "'" : "") + " class='" + (n > 0 ? "hot" : "") + "'><span>" + esc(label) + "</span><b>" + n + "</b>" + (note ? "<i>" + esc(note) + "</i>" : "") + "</a>"; }
-    var hot = [K.patLate, K.patOpen, K.fireAb, K.exp, K.powerAb, K.carAb].filter(function (n) { return n > 0; }).length;
+    function kp(label, n, go, note) { if (n == null) return ""; return "<a href='" + esc(go && /^(rec|ehs):/.test(go) ? "#" : go || "#") + "'" + (go && go.indexOf("rec:") === 0 ? " data-rec='" + go.slice(4) + "'" : "") + (go === "ehs:" ? " data-ehs='1'" : "") + " class='" + (n > 0 ? "hot" : "") + "'><span>" + esc(label) + "</span><b>" + n + "</b>" + (note ? "<i>" + esc(note) + "</i>" : "") + "</a>"; }
+    var hot = [K.patLate, K.patOpen, K.fireAb, K.exp, K.ehsOpen, K.powerAb, K.carAb].filter(function (n) { return n > 0; }).length;
     var shut = false; try { shut = localStorage.getItem("ehs_ov_shut") === "1"; } catch (e) {}
     var h = "<button type='button' class='ovt' id='ovTog' aria-expanded='" + !shut + "'><b>📊 本月總覽</b>" + (hot ? "<em>" + hot + " 項需處理</em>" : "") + "<span>" + (shut ? "展開 ▾" : "收合 ▴") + "</span></button>" +
       "<div id='ovBody'" + (shut ? " hidden" : "") + "><p class='sub'>" + now.getFullYear() + " 年 " + (now.getMonth() + 1) + " 月 1 日～今天｜紅色＝需要處理</p>";
     h += "<div class='kp'>" +
       kp("巡查缺失 已逾期", K.patLate, L.patrol ? L.patrol + "#defects" : "") + kp("巡查缺失 改善中", K.patOpen, L.patrol ? L.patrol + "#defects" : "") +
       kp("消防 異常待改善", K.fireAb, "rec:fire") + kp("滅火器 30 天內到期", K.exp, "rec:fire", K.expired ? "含已過期 " + K.expired : "") +
-      kp("水電 本月異常", K.powerAb, L.power ? L.power + "?view=records" : "") + kp("公務車 本月異常", K.carAb, L.car || "") + "</div>";
+      kp("缺失通報 未結案", K.ehsOpen, "ehs:", K.ehsOld ? "超過 14 天 " + K.ehsOld : "") + kp("水電 今日異常", K.powerAb, L.power ? L.power + "?view=records" : "") + kp("公務車 本月異常", K.carAb, L.car || "") + "</div>";
     h += "<div class='cols'><div><h5>本月點檢完成率</h5><div class='bars' role='list'>";
     var ORD = ["消防", "飲水機", "水電", "發電機", "公務車"];
     B.sort(function (a, b) { return ORD.indexOf(a.g) - ORD.indexOf(b.g) || (a.n < b.n ? -1 : 1); });
     B.forEach(function (b) {
-      var pct = b.tot ? Math.round(b.done / b.tot * 100) : 0, low = pct < 80;
+      var pct = b.tot ? Math.round(b.done / b.tot * 100) : 0, low = pct < 80 && !(b.today && now.getHours() < 17);
       var go = b.go || "#", rec = go.indexOf("rec:") === 0;
       h += "<a class='br' role='listitem' href='" + esc(rec ? "#" : go) + "'" + (rec ? " data-rec='" + go.slice(4) + "'" : "") + " title='" + esc(b.n + "：" + (b.txt || b.done + "／" + b.tot) + "（" + pct + "%）") + "'>" +
         "<span>" + esc(b.n) + "</span><span class='tr'><span class='fl' style='width:" + pct + "%'></span></span>" +
@@ -4298,6 +4312,7 @@ if ("serviceWorker" in navigator) { window.addEventListener("load", function () 
     try { localStorage.setItem("ehs_ov_shut", shut ? "1" : "0"); } catch (e2) {}
   });
   document.addEventListener("click", function (e) {
+    var eh = e.target.closest && e.target.closest("#ovBox a[data-ehs]"); if (eh) { e.preventDefault(); var t = document.getElementById("tEhs"); if (t) t.click(); return; }
     var a = e.target.closest && e.target.closest("#ovBox a[data-rec]"); if (!a) return;
     e.preventDefault(); if (window.openRecords) window.openRecords("month", a.getAttribute("data-rec"));
   });
