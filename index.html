@@ -152,22 +152,19 @@
   .tile.admin .txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .tile.admin .lock { color: #0d5f73; background: #e2f0f4; }
   .lock { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--health); background: var(--health-soft); border-radius: 999px; padding: 3px 9px; align-self: flex-start; }
-  .tile.patrol { grid-column: 1 / -1; min-height: 0; flex-direction: row; align-items: center; gap: 14px; border-color: #c3cdea; }
-  .tile.patrol .ic { background: #e6ebf8; color: #1f3b8c; flex-shrink: 0; }
-  .tile.patrol .txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .tile.patrol .lock { color: #1f3b8c; background: #e6ebf8; }
+  .tile.patrol .ic { background: #e6ebf8; color: #1f3b8c; }
   /* 手機：每張卡片改成一列（圖示在左、文字在右），整齊又不用一直往下滑 */
   @media (max-width: 759px) {
     .duo { grid-template-columns: minmax(0, 1fr); gap: 0; }
     .grid, .grid.g3 { grid-template-columns: minmax(0, 1fr); gap: 10px; }
     h3.cat { margin-top: 18px; }
     a.tile, div.tile { min-height: 0; padding: 14px; border-radius: 16px; }
-    .tile.fire, .tile.water, .tile.power, .tile.gen, .tile.ehs, .tile.rec { display: grid; grid-template-columns: 46px minmax(0, 1fr); column-gap: 14px; row-gap: 2px; align-items: center; }
-    .tile.fire .ic, .tile.water .ic, .tile.power .ic, .tile.gen .ic, .tile.ehs .ic, .tile.rec .ic { grid-row: 1 / span 3; grid-column: 1; }
+    .tile.fire, .tile.water, .tile.power, .tile.gen, .tile.ehs, .tile.rec, .tile.patrol { display: grid; grid-template-columns: 46px minmax(0, 1fr); column-gap: 14px; row-gap: 2px; align-items: center; }
+    .tile.fire .ic, .tile.water .ic, .tile.power .ic, .tile.gen .ic, .tile.ehs .ic, .tile.rec .ic, .tile.patrol .ic { grid-row: 1 / span 3; grid-column: 1; }
     .tile > b, .tile > small, .tile > .onsite { grid-column: 2; }
     .tile > .onsite { justify-self: start; margin-top: 4px; }
     .tile b { font-size: 16px; }
-    .tile.patrol, .tile.health, .tile.admin, .tile.items { align-items: center; }
+    .tile.health, .tile.admin, .tile.items { align-items: center; }
   }
   /* 手機：大標題點開才顯示裡面的項目 */
   @media (max-width: 759px) {
@@ -566,11 +563,8 @@
       </a>
       <a class="tile patrol hidden" id="tPatrol" href="#">
         <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11l2 2 4-4"/><path d="M9 17h6"/></svg></span>
-        <span class="txt">
-          <b data-t="patrol">廠區衛生巡查</b>
-          <small data-t="patrolSub">J1／J2／J3 安全衛生暨 7S 巡查、主管簽核、缺失改善追蹤與報表匯出。</small>
-          <span class="lock"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-t="patrolTag">巡查｜缺失改善回覆</span></span>
-        </span>
+        <b data-t="patrol">廠區衛生巡查</b>
+        <small data-t="patrolSub">巡查、主管簽核、缺失改善追蹤</small>
       </a>
         </div>
       </div>
@@ -2242,7 +2236,7 @@ function loadOneDriveImage(imgElementId, fileName) {
       healthSub: "員工健檢判讀、異常追蹤與年度統計。含個人健康資料，僅限職安衛人員使用。", lockTag: "勞安室專用｜需另外登入",
       paper: "管理部｜影印紙統計系統", paperSub: "各部門影印／列印張數、費用分攤、月報與同期比較。", paperTag: "管理部專用｜需另外登入",
       mail: "管理部｜掛號信簽收簿", mailSub: "掛號信登記、同事到管理部領取時手寫簽收、各部門統計與簽收單匯出。",
-      patrol: "廠區衛生巡查", patrolSub: "J1／J2／J3 安全衛生暨 7S 巡查、主管簽核、缺失改善追蹤與報表匯出。", patrolTag: "巡查｜缺失改善回覆",
+      patrol: "廠區衛生巡查", patrolSub: "巡查、主管簽核、缺失改善追蹤", patrolTag: "巡查｜缺失改善回覆",
       needName: "請填寫姓名", hi: "你好，"
     },
     th: {
@@ -2266,7 +2260,7 @@ function loadOneDriveImage(imgElementId, fileName) {
       healthSub: "ข้อมูลสุขภาพพนักงาน เฉพาะเจ้าหน้าที่ความปลอดภัย", lockTag: "เฉพาะฝ่ายความปลอดภัย｜เข้าสู่ระบบแยก",
       paper: "ฝ่ายบริหาร｜สถิติกระดาษถ่ายเอกสาร", paperSub: "จำนวนการถ่ายเอกสาร/พิมพ์ของแต่ละแผนก ค่าใช้จ่าย และรายงานรายเดือน", paperTag: "เฉพาะฝ่ายบริหาร｜เข้าสู่ระบบแยก",
       mail: "ฝ่ายบริหาร｜สมุดรับจดหมายลงทะเบียน", mailSub: "บันทึกจดหมายลงทะเบียน เซ็นรับที่ฝ่ายบริหาร สถิติแต่ละแผนก",
-      patrol: "บันทึกการตรวจความปลอดภัยในโรงงาน", patrolSub: "ตรวจความปลอดภัยและ 7S ของ J1／J2／J3 ผู้จัดการลงนาม ติดตามการแก้ไขข้อบกพร่อง", patrolTag: "ตรวจ｜ตอบการแก้ไข",
+      patrol: "บันทึกการตรวจความปลอดภัยในโรงงาน", patrolSub: "ตรวจ ผู้จัดการลงนาม ติดตามการแก้ไข", patrolTag: "ตรวจ｜ตอบการแก้ไข",
       needName: "กรุณาใส่ชื่อ", hi: ""
     }
   };

@@ -259,6 +259,9 @@ function addDays(s, n) { var t = new Date(s + "T00:00:00"); t.setDate(t.getDate(
 var ls = { get: function (k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 var T = CONFIG.items, CATS = [];
 T.forEach(function (x) { if (CATS.indexOf(x[0]) < 0) CATS.push(x[0]); });
+/* 2026-12-24 拿掉原第 21 項；之前用 48 項送出的舊紀錄，照舊題目顯示，才不會對錯題 */
+var T48 = T.slice(0, 20).concat([["安全防護設備及器具", "是否建立「個人防護具庫存及領用紀錄表(TB3301)」，並落實紀錄?"]], T.slice(20));
+function TI(r) { return r && r.items && r.items.length === T48.length ? T48 : T; }
 $("homeLink").href = CONFIG.portal; $("gateLink").href = CONFIG.portal;
 
 /* ---------- 身分與權限 ---------- */
@@ -468,7 +471,7 @@ function renderEditBar() {
 }
 $("editBar").addEventListener("click", function (e) { if (e.target.id !== "editQuit") return; editing = null; ls.set("patrol_edit", null); F = blank(); save(); setMeta(); renderItems(); renderEditBar(); });
 function loadForEdit(r) {
-  F = { plant: r.plant, date: r.date, dept: r.dept, other: r.other || "", items: T.map(function (_, i) { var x = r.items[i] || {}; return { r: x.r || "", note: x.note || "", photo: x.photo || "", local: "" }; }) };
+  F = { plant: r.plant, date: r.date, dept: r.dept, other: r.other || "", items: T.map(function (_, i) { var x = r.items[r.items.length === T48.length && i >= 20 ? i + 1 : i] || {}; return { r: x.r || "", note: x.note || "", photo: x.photo || "", local: "" }; }) };
   editing = { id: r.id, label: r.date + " " + r.plant, reason: r.returnReason || "" }; ls.set("patrol_edit", editing); save(); noteOpen = {};
   var k = F.items.findIndex(function (x) { return x.r === "ng"; }); openCat = k < 0 ? 0 : gOf(k);
   setMeta(); renderItems(); renderEditBar(); $("dlg").close(); location.hash = "new"; window.scrollTo(0, 0);
@@ -516,7 +519,7 @@ function renderDefs() {
   $("dList").innerHTML = L.length ? L.map(function (d) {
     var r = d.r, x = d.x, late = d.st !== "done" && dlOf(r) && dlOf(r) < today();
     return "<article class='dcard" + (late ? " late" : "") + "' data-id='" + esc(r.id) + "' data-i='" + d.i + "'><div class='dtop'><b>" + esc(r.date) + "・" + esc(r.plant) + "・" + esc(r.dept) + "・第 " + (d.i + 1) + " 項</b><span class='tag " + (d.st === "done" ? "a" : late ? "ng" : "p") + "'>" + (d.st === "done" ? "已結案" : d.st === "confirm" ? "待確認" : late ? "已逾期" : "未改善") + "</span></div>" +
-      "<div>" + esc(T[d.i][1]) + "</div><div class='dgrid'><div><span class='lbl'>缺失內容</span>" + esc(x.note) + "<br>" + zoomImg(x.photo, "缺失照片") + "</div><div><span class='lbl'>改善方式</span>" + esc(x.fixNote || "（尚未填寫）") + "<br>" + zoomImg(x.fixPhoto, "改善後照片") + "</div></div>" +
+      "<div>" + esc(TI(d.r)[d.i][1]) + "</div><div class='dgrid'><div><span class='lbl'>缺失內容</span>" + esc(x.note) + "<br>" + zoomImg(x.photo, "缺失照片") + "</div><div><span class='lbl'>改善方式</span>" + esc(x.fixNote || "（尚未填寫）") + "<br>" + zoomImg(x.fixPhoto, "改善後照片") + "</div></div>" +
       "<div class='dmeta'><span>期限 " + esc(dlOf(r) || "未設定") + "</span><span>負責人 " + esc(x.owner || x.claimedBy || "—") + "</span><span>完成日 " + esc(x.fixDate || "—") + "</span>" + (x.fixed && x.confirmedBy ? "<span>確認 " + esc(x.confirmedBy) + "</span>" : "") + "</div></article>";
   }).join("") : "<p class='empty'>" + (dStageF === "open" ? "目前沒有未改善的缺失。" : "這個狀態下沒有缺失。") + "</p>";
   fillPhotos($("dList"));
@@ -528,7 +531,7 @@ function renderCats() {
   var fp = $("dPlant").value, pe = $("cxPeriod").value, t = today();
   var from = pe === "m" ? t.slice(0, 7) + "-01" : pe === "q" ? addDays(t, -91) : pe === "y" ? t.slice(0, 4) + "-01-01" : "";
   var cnt = CATS.map(function () { return 0; }), tot = 0, nrec = 0;
-  RECS.forEach(function (r) { if (fp && r.plant !== fp) return; if (from && String(r.date) < from) return; nrec++; (r.items || []).forEach(function (x, i) { if (x.r === "ng") { cnt[CATS.indexOf(T[i][0])]++; tot++; } }); });
+  RECS.forEach(function (r) { if (fp && r.plant !== fp) return; if (from && String(r.date) < from) return; nrec++; (r.items || []).forEach(function (x, i) { if (x.r === "ng") { cnt[CATS.indexOf(TI(r)[i][0])]++; tot++; } }); });
   $("topBox").hidden = !RECS.length;
   var pn = { all: "全部期間", m: "本月", q: "近 3 個月", y: "今年" }[pe];
   $("cxSub").textContent = (fp || "全部廠區") + "・" + pn + "：" + nrec + " 次巡查，共 " + tot + " 項缺失";
@@ -563,8 +566,8 @@ function openRec(id) {
   var r = ALL.find(function (x) { return x.id === id; }); if (!r) { if ($("dlg").open) $("dlg").close(); return; }
   cur = id; $("dTitle").textContent = r.date + "・" + r.plant + "・" + (r.dept || "");
   var cat = "", rows = (r.items || []).map(function (x, i) {
-    if (!T[i]) return ""; var ng = x.r === "ng", c = T[i][0], g = c !== cat ? "<tr class='gr'><td colspan='3'>" + esc(c) + "</td></tr>" : ""; cat = c;
-    return g + "<tr class='" + (ng ? "ngr" : "") + "' data-row='" + i + "'><td class='n'>" + (i + 1) + "</td><td>" + esc(T[i][1]) +
+    if (!TI(r)[i]) return ""; var ng = x.r === "ng", c = TI(r)[i][0], g = c !== cat ? "<tr class='gr'><td colspan='3'>" + esc(c) + "</td></tr>" : ""; cat = c;
+    return g + "<tr class='" + (ng ? "ngr" : "") + "' data-row='" + i + "'><td class='n'>" + (i + 1) + "</td><td>" + esc(TI(r)[i][1]) +
       (ng ? "<div><b>說明：</b>" + esc(x.note) + "</div>" + zoomImg(x.photo, "異常照片") + "<div>" + fixCell(r, x, i) + "</div>" : x.note ? "<div style='color:var(--mute);font-size:14px'>備註：" + esc(x.note) + "</div>" : "") +
       "</td><td class='res " + (ng ? "x" : "y") + "'>" + (ng ? "✗ 異常" : "✓ 正常") + "</td></tr>";
   }).join("");
@@ -616,7 +619,7 @@ $("dBody").addEventListener("click", async function (e) {
     if (id === "dlSave") { var v = $("dlEdit").value; if (!v) return dm("請選擇日期。"); t.disabled = true; await send([ev(r, "期限", { "期限": v })]); dNote = "改善期限已更新為 " + v + "。"; openRec(cur); return; }
     if (id === "doPdf") { t.disabled = true; t.textContent = "準備 PDF 中…"; await exportPdf(r); t.disabled = false; t.textContent = "匯出 PDF"; return; }
     if (id === "doCopy") {
-      var s = [r.plant + " " + CONFIG.formName + " " + r.date, "檢查人員：" + r.inspector + "　權責單位：" + (r.dept || "—"), "異常 " + r.ngCount + " 項："].concat((r.items || []).map(function (x, i) { return x.r === "ng" ? (i + 1) + ". " + T[i][1] + "\n   → " + x.note + "（" + fixSt(x) + "）" : ""; }).filter(Boolean), [r.other ? "其他：" + r.other : "", dlOf(r) ? "改善期限：" + dlOf(r) : "", "狀態：" + stTag(r)[1]]).filter(Boolean).join("\n");
+      var s = [r.plant + " " + CONFIG.formName + " " + r.date, "檢查人員：" + r.inspector + "　權責單位：" + (r.dept || "—"), "異常 " + r.ngCount + " 項："].concat((r.items || []).map(function (x, i) { return x.r === "ng" ? (i + 1) + ". " + TI(r)[i][1] + "\n   → " + x.note + "（" + fixSt(x) + "）" : ""; }).filter(Boolean), [r.other ? "其他：" + r.other : "", dlOf(r) ? "改善期限：" + dlOf(r) : "", "狀態：" + stTag(r)[1]]).filter(Boolean).join("\n");
       try { await navigator.clipboard.writeText(s); dm("已複製，可貼到 LINE 或 Email。"); } catch (err) { dm("無法自動複製，請手動選取。"); } return;
     }
     var di = t.dataset;
@@ -672,7 +675,7 @@ async function exportPdf(r) {
   showPrint("<!DOCTYPE html><html><head></head><body><p style='font-family:sans-serif;padding:20px;font-size:16px'>準備中（讀取照片）…</p></body></html>");
   var pics = {};
   for (var i = 0; i < r.items.length; i++) { var x = r.items[i]; if (x.r !== "ng") continue; for (var nm of [x.photo, x.fixPhoto]) if (nm) { try { pics[nm] = await b64url(await photoUrl(nm)); } catch (e) {} } }
-  var cat = "", rows = r.items.map(function (x, i) { var c = T[i][0], g = c !== cat ? "<tr class='g'><td colspan='4'>" + esc(c) + "</td></tr>" : ""; cat = c; return g + "<tr><td class='c'>" + (i + 1) + "</td><td>" + esc(T[i][1]) + "</td><td class='c" + (x.r === "ng" ? " x" : "") + "'>" + (x.r === "ng" ? "異常✕" : "正常✓") + "</td><td>" + (x.r === "ng" ? "缺失：" + esc(x.note) : esc(x.note || "")) + "</td></tr>"; }).join("");
+  var cat = "", rows = r.items.map(function (x, i) { var c = TI(r)[i][0], g = c !== cat ? "<tr class='g'><td colspan='4'>" + esc(c) + "</td></tr>" : ""; cat = c; return g + "<tr><td class='c'>" + (i + 1) + "</td><td>" + esc(TI(r)[i][1]) + "</td><td class='c" + (x.r === "ng" ? " x" : "") + "'>" + (x.r === "ng" ? "異常✕" : "正常✓") + "</td><td>" + (x.r === "ng" ? "缺失：" + esc(x.note) : esc(x.note || "")) + "</td></tr>"; }).join("");
   var fx = r.items.map(function (x, i) { return x.r === "ng" ? "<tr><td class='c'>" + (i + 1) + "</td><td>" + esc(x.note) + "</td><td>" + esc(x.fixNote || "") + "</td><td>" + esc(x.owner || x.claimedBy || "") + "</td><td class='c'>" + esc(x.fixDate || "") + "</td><td>" + esc(x.confirmedBy ? x.confirmedBy + " " + String(x.confirmedAt).slice(0, 10) : fixSt(x)) + "</td></tr>" : ""; }).join("");
   var ph = r.items.map(function (x, i) { return x.r === "ng" && (pics[x.photo] || pics[x.fixPhoto]) ? "<div class='pp'><div>第 " + (i + 1) + " 項：" + esc(x.note) + "</div><div class='pr'>" + (pics[x.photo] ? "<figure><img src='" + pics[x.photo] + "'><figcaption>改善前</figcaption></figure>" : "") + (pics[x.fixPhoto] ? "<figure><img src='" + pics[x.fixPhoto] + "'><figcaption>改善後" + (x.fixNote ? "：" + esc(x.fixNote) : "") + "</figcaption></figure>" : "") + "</div></div>" : ""; }).join("");
   var css = "@page{size:A4;margin:0}body{margin:0 12mm;font-family:'標楷體','DFKai-SB','BiauKai',serif;color:#000;font-size:11pt}h1{font-size:18pt;text-align:center;margin:4px 0;font-weight:normal}" +
@@ -707,7 +710,7 @@ $("doXlsx").addEventListener("click", async function () {
     var sheet = function (name, widths, rows, hdr) { var ws = wb.addWorksheet(name); ws.columns = widths.map(function (w) { return { width: w }; }); rows.forEach(function (v) { ws.addRow(v); }); ws.eachRow(function (row, rn) { row.eachCell(function (c) { c.alignment = { vertical: "top", wrapText: true }; if (rn >= hdr) c.border = bd; if (rn === hdr) { c.font = { bold: true }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE7E6E6" } }; } }); }); ws.views = [{ state: "frozen", ySplit: hdr }]; return ws; };
     sheet("總覽", [12, 8, 12, 12, 9, 10, 12, 9, 12, 12, 12, 30], [["日期", "廠區", "檢查人員", "權責單位", "異常項數", "未結案項數", "改善期限", "逾期項數", "狀態", "簽核人", "簽核日期", "其他"]].concat(L.map(function (r) { return [r.date, r.plant, r.inspector, r.dept, r.ngCount, openNg(r), dlOf(r), lateNg(r), stTag(r)[1], r.approver || "", String(r.approvedAt || "").slice(0, 10), r.other || ""]; })), 1);
     var ng = [["日期", "廠區", "權責單位", "項次", "分類", "檢查內容", "缺失內容", "缺失照片", "改善狀態", "改善期限", "是否逾期", "改善方式", "改善後照片", "改善負責人", "改善完成日", "確認結案"]], ngPh = [];
-    L.forEach(function (r) { r.items.forEach(function (x, i) { if (x.r === "ng") { ng.push([r.date, r.plant, r.dept, i + 1, T[i][0], T[i][1], x.note, x.photo ? "" : "（無）", fixSt(x), dlOf(r), !x.fixed && dlOf(r) && dlOf(r) < today() ? "逾期" : "", x.fixNote || "", x.fixPhoto ? "" : "（無）", x.owner || x.claimedBy || "", x.fixDate || "", x.confirmedBy ? x.confirmedBy + " " + String(x.confirmedAt).slice(0, 10) : ""]); ngPh.push([x.photo, x.fixPhoto]); } }); });
+    L.forEach(function (r) { r.items.forEach(function (x, i) { if (x.r === "ng") { ng.push([r.date, r.plant, r.dept, i + 1, TI(r)[i][0], TI(r)[i][1], x.note, x.photo ? "" : "（無）", fixSt(x), dlOf(r), !x.fixed && dlOf(r) && dlOf(r) < today() ? "逾期" : "", x.fixNote || "", x.fixPhoto ? "" : "（無）", x.owner || x.claimedBy || "", x.fixDate || "", x.confirmedBy ? x.confirmedBy + " " + String(x.confirmedAt).slice(0, 10) : ""]); ngPh.push([x.photo, x.fixPhoto]); } }); });
     var wsN = sheet("缺失明細", [12, 8, 12, 6, 14, 40, 30, 17, 10, 12, 8, 30, 17, 12, 12, 18], ng, 1);
     for (var q = 0; q < ngPh.length; q++) {
       var rn = q + 2, ph = ngPh[q]; if (ph[0] || ph[1]) wsN.getRow(rn).height = 72;
@@ -718,7 +721,7 @@ $("doXlsx").addEventListener("click", async function () {
     var used = {};
     L.forEach(function (r) {
       var rows = [[CONFIG.company, "", "", "", CONFIG.formCode], [CONFIG.formName], ["巡檢廠區", r.plant, "巡檢日期", r.date], ["檢查人員", r.inspector, "權責單位", r.dept], [], ["分類", "項次", "檢查內容", "檢查結果", "備註"]];
-      r.items.forEach(function (x, i) { rows.push([T[i][0], i + 1, T[i][1], x.r === "ng" ? "異常✕" : "正常✓", x.r === "ng" ? "缺失：" + x.note + (x.fixNote ? "\n改善方式：" + x.fixNote : "") + "\n改善狀態：" + fixSt(x) : (x.note || "")]); });
+      r.items.forEach(function (x, i) { rows.push([TI(r)[i][0], i + 1, TI(r)[i][1], x.r === "ng" ? "異常✕" : "正常✓", x.r === "ng" ? "缺失：" + x.note + (x.fixNote ? "\n改善方式：" + x.fixNote : "") + "\n改善狀態：" + fixSt(x) : (x.note || "")]); });
       var base = (String(r.date).slice(5) + " " + r.plant).replace(/[\\\/\?\*\[\]:]/g, "-"), nm = base, k = 2; while (used[nm]) nm = base + "(" + (k++) + ")"; used[nm] = 1;
       var ws = sheet(nm, [16, 6, 56, 10, 44], rows, 6); ws.addRow([]); ws.addRow(["其他", r.other || ""]); ws.addRow(["狀態", stTag(r)[1], "主管簽核", r.approver ? r.approver + " " + String(r.approvedAt).slice(0, 10) : ""]);
     });
@@ -744,7 +747,7 @@ $("doDef").addEventListener("click", async function () {
     hr.eachCell(function (c, n) { c.font = { bold: true }; c.border = bd; c.alignment = { vertical: "middle", horizontal: "center", wrapText: true }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: n >= 12 ? "FFFFE699" : n === 11 ? "FFF8CBAD" : "FFE7E6E6" } }; });
     for (var k = 0; k < D.length; k++) {
       var r = D[k].r, x = D[k].x, i = D[k].i, rn = 4 + k, rw = ws.getRow(rn);
-      rw.values = [r.id + "|" + i, r.date, r.plant, i + 1, T[i][0], T[i][1], x.note, x.photo ? "" : "（無）", r.inspector, r.dept, dlOf(r) || "（未設定）", x.owner || "", x.fixNote || "", null, x.progress || "待改善"];
+      rw.values = [r.id + "|" + i, r.date, r.plant, i + 1, TI(r)[i][0], TI(r)[i][1], x.note, x.photo ? "" : "（無）", r.inspector, r.dept, dlOf(r) || "（未設定）", x.owner || "", x.fixNote || "", null, x.progress || "待改善"];
       rw.eachCell({ includeEmpty: true }, function (c, n) { if (n > 15) return; c.border = bd; c.alignment = { vertical: "top", wrapText: true }; if (n >= 12) { c.protection = { locked: false }; c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2CC" } }; } if (n === 14) c.numFmt = "yyyy-mm-dd"; });
       rw.getCell(15).dataValidation = { type: "list", allowBlank: true, formulae: ['"' + STL.join(",") + '"'] };
       rw.height = x.photo ? 72 : 34;
