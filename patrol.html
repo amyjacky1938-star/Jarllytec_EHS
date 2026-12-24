@@ -21,7 +21,7 @@ const CONFIG = {
   portal: "https://amyjacky1938-star.github.io/Jarllytec_EHS/",
   company: "兆利科技工業股份有限公司",
   formName: "廠區衛生巡查紀錄表",
-  formCode: "",
+  formCode: "ETB3905_A",
   plants: ["J1", "J2", "J3"],
   /* 可以巡查（填表）的部門 */
   inspectDepts: ["勞安室", "管理部", "集團管理處"],
@@ -37,7 +37,7 @@ const CONFIG = {
   items: [
     ["消防安全", "警衛室火警授信總機電源開關及廣播系統是否正常，且無異常警報音？"], ["消防安全", "消防泵浦電源與指示燈是否正常？消防管線是否破損？"], ["消防安全", "滅火設備、逃生設備前是否無障礙物及確實每月點檢？"], ["消防安全", "避難指示燈、緊急照明燈功能是否正常？"], ["消防安全", "「常閉式」防火門是否維持常閉狀態，並且通道無障礙物阻擋？"], ["消防安全", "「常開式」防火門之傳感器是否正常運作，並且通道無障礙物阻擋？"], ["消防安全", "疏散路線圖是否符合現況？緩降機具狀況是否正常？"], ["消防安全", "是否定期更新廠區H卡資訊？"], ["消防安全", "周圍是否有異常火源或煙味？"], ["消防安全", "其他違反消防規定相關事項？"],
     ["化學品管理", "是否建立完整之危害性化學品清單與相容表，並符合現況？"], ["化學品管理", "化學品是否有依法規標示？"], ["化學品管理", "化學品使用、貯存現場是否提供安全資料表(SDS)?"], ["化學品管理", "化學物品是否混放?(如酸鹼混放、氧化與易燃物質混放)"], ["化學品管理", "化學洩漏處理車是否正常運作並確實檢點紀錄?"], ["化學品管理", "未使用之化學品容器是否加蓋？"], ["化學品管理", "化學品之容器標示、安全資料表是否依作業需求，提供作業勞工能了解之外文?"], ["化學品管理", "化學容器或儲存桶是否無洩漏並放置在防漏設備上？"], ["化學品管理", "其他違反化學品管理事項?"],
-    ["安全防護設備及器具", "是否依作業型態提供合適、充足之防護具、防護設備"], ["安全防護設備及器具", "是否建立「個人防護具庫存及領用紀錄表(TB3301)」，並落實紀錄?"], ["安全防護設備及器具", "人員是否依作業區現場規定配戴個人防護具？"], ["安全防護設備及器具", "是否於非作業期間，妥善收納個人防護設備?"], ["安全防護設備及器具", "是否落實檢點沖身洗眼器，維持功能的有效性？"], ["安全防護設備及器具", "其他機械設備有無落實檢點，安全裝置是否有無異常?"],
+    ["安全防護設備及器具", "是否依作業型態提供合適、充足之防護具、防護設備"], ["安全防護設備及器具", "人員是否依作業區現場規定配戴個人防護具？"], ["安全防護設備及器具", "是否於非作業期間，妥善收納個人防護設備?"], ["安全防護設備及器具", "是否落實檢點沖身洗眼器，維持功能的有效性？"], ["安全防護設備及器具", "其他機械設備有無落實檢點，安全裝置是否有無異常?"],
     ["用電管理", "公共區域電線與插座外觀是否損傷？"], ["用電管理", "有用水之電器設備是否有設接地線或漏電斷路器？"], ["用電管理", "電器設備之插頭、電線有無老舊、生鏽或外皮剝落等狀況?"], ["用電管理", "廠區配電板、配電箱有無異常（含溫度）？"], ["用電管理", "未使用之電器插頭是否拔掉?"], ["用電管理", "其他違反用電安全事項?"],
     ["環保管理", "廢棄物是否分類存放，降低存放區之危險性?"], ["環保管理", "廢棄物貯存空間容器(排水孔)是否正常?有無洩漏?"], ["環保管理", "有害事業廢棄物有無專用回收桶及回收區?"], ["環保管理", "飲水設備是否定期檢點?"], ["環保管理", "廠區內有無漏水狀況?"], ["環保管理", "雨污水放流口標示是否符合法規及雨水溝無不明排放？"], ["環保管理", "有無垃圾、雜物、廢棄物未經申請隨意放置公共區域情形?"],
     ["供應商管理", "現場施工是否依規定填寫施工申請單並進行危害告知？"], ["供應商管理", "特殊危害施工作業是否提出申請且核准？"], ["供應商管理", "承攬商是否依規定佩戴適當之個人防護具？"], ["供應商管理", "承攬商是否有其他違反法規之情事？"],
@@ -647,7 +647,7 @@ $("lb").addEventListener("click", function (e) { if (e.target === $("lb") || e.t
   function showPrint(html) {
     html = html.replace(/<script>\s*setTimeout\(function\(\)\{window\.print\(\)\},\d+\)\s*<\\?\/script>/g, "")
       .replace("</head>", "<style>@media screen{html{zoom:var(--z,1)}body{background:#e5e7eb}}</style></head>");
-    var old = document.getElementById("pvWrap"); if (old) old.remove();
+    var old = document.getElementById("pvWrap"); if (old) { try { old.close(); } catch (e) {} old.remove(); }
     /* 用 dialog 開：就算是從另一個彈出視窗裡按的，也會蓋在最上層 */
     var wrap = document.createElement("dialog"); wrap.id = "pvWrap";
     wrap.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#374151;display:flex;flex-direction:column";
@@ -663,7 +663,7 @@ $("lb").addEventListener("click", function (e) { if (e.target === $("lb") || e.t
       try { var d = fr.contentDocument, w = d.documentElement.scrollWidth || 1; d.documentElement.style.setProperty("--z", Math.min(1, (fr.clientWidth - 8) / w)); var z = Math.min(1, (fr.clientWidth - 8) / w); setTimeout(function () { try { var hh = Math.ceil(d.documentElement.scrollHeight * (CSS.supports('zoom','1') ? 1 : z)); if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) fr.style.height = Math.max(hh, document.getElementById('pvScroll').clientHeight) + 'px'; } catch (e) {} }, 300); } catch (e) {}
     };
     fr.srcdoc = html;
-    document.getElementById("pvBack").onclick = function () { try { wrap.close(); } catch (e) {} wrap.remove(); document.body.style.overflow = $("dlg") && $("dlg").open ? "hidden" : ""; };
+    document.getElementById("pvBack").onclick = function () { try { wrap.close(); } catch (e) {} wrap.remove(); document.body.style.overflow = ""; };
     document.getElementById("pvPrint").onclick = function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { alert("這個瀏覽器不支援列印，請改用電腦。"); } };
   }
 function b64url(u) { return fetch(u).then(function (r) { return r.blob(); }).then(function (b) { return new Promise(function (ok) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.readAsDataURL(b); }); }); }
@@ -681,7 +681,7 @@ async function exportPdf(r) {
     "h2{font-size:13pt;font-weight:normal;margin:14px 0 4px}.pp{margin-top:10px;page-break-inside:avoid}.pr{display:flex;gap:14px}figure{margin:4px 0}figure img{width:80mm;height:60mm;object-fit:contain;border:1px solid #999}figcaption{font-size:9pt}tr{page-break-inside:avoid}" +
     "table.pg{border-collapse:collapse;width:100%;font-size:11pt}table.pg>*>tr>td{border:0;padding:0}table.pg>tbody>tr{page-break-inside:auto}table.pg>thead td,table.pg>tfoot td{height:12mm}";
   w.document.open();
-  w.document.write("<!DOCTYPE html><html lang='zh-Hant'><head><meta charset='UTF-8'><title>" + esc(CONFIG.formName + "_" + r.plant + "_" + r.date) + "</title><style>" + css + "</style></head><body><table class='pg'><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td>" +
+  w.document.write("<!DOCTYPE html><html lang='zh-Hant'><head><meta charset='UTF-8'><title>" + esc(CONFIG.formCode + "_" + CONFIG.formName + "_" + r.plant + "_" + r.date) + "</title><style>" + css + "</style></head><body><table class='pg'><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td>" +
     "<div class='hd'><img src='" + document.querySelector(".plate img").src + "'><span>" + esc(CONFIG.formCode) + "</span></div><h1>" + esc(CONFIG.formName) + "</h1>" +
     "<div class='mt'><span>巡檢廠區：" + esc(r.plant) + "</span><span>權責單位：" + esc(r.dept) + "</span><span>巡檢日期：" + esc(r.date) + "</span></div>" +
     "<table><thead><tr><th style='width:9mm'>項次</th><th>檢查內容</th><th style='width:16mm'>檢查結果</th><th style='width:55mm'>備註</th></tr></thead><tbody>" + rows + "</tbody></table>" +
@@ -717,12 +717,12 @@ $("doXlsx").addEventListener("click", async function () {
     }
     var used = {};
     L.forEach(function (r) {
-      var rows = [[CONFIG.company], [CONFIG.formName], ["巡檢廠區", r.plant, "巡檢日期", r.date], ["檢查人員", r.inspector, "權責單位", r.dept], [], ["分類", "項次", "檢查內容", "檢查結果", "備註"]];
+      var rows = [[CONFIG.company, "", "", "", CONFIG.formCode], [CONFIG.formName], ["巡檢廠區", r.plant, "巡檢日期", r.date], ["檢查人員", r.inspector, "權責單位", r.dept], [], ["分類", "項次", "檢查內容", "檢查結果", "備註"]];
       r.items.forEach(function (x, i) { rows.push([T[i][0], i + 1, T[i][1], x.r === "ng" ? "異常✕" : "正常✓", x.r === "ng" ? "缺失：" + x.note + (x.fixNote ? "\n改善方式：" + x.fixNote : "") + "\n改善狀態：" + fixSt(x) : (x.note || "")]); });
       var base = (String(r.date).slice(5) + " " + r.plant).replace(/[\\\/\?\*\[\]:]/g, "-"), nm = base, k = 2; while (used[nm]) nm = base + "(" + (k++) + ")"; used[nm] = 1;
       var ws = sheet(nm, [16, 6, 56, 10, 44], rows, 6); ws.addRow([]); ws.addRow(["其他", r.other || ""]); ws.addRow(["狀態", stTag(r)[1], "主管簽核", r.approver ? r.approver + " " + String(r.approvedAt).slice(0, 10) : ""]);
     });
-    applyFont(wb); dl("巡檢紀錄_" + m + (fp ? "_" + fp : "") + ".xlsx", await wb.xlsx.writeBuffer()); xm("已下載 Excel 報告。");
+    applyFont(wb); dl(CONFIG.formCode + "_" + CONFIG.formName + "_" + m + (fp ? "_" + fp : "") + ".xlsx", await wb.xlsx.writeBuffer()); xm("已下載 Excel 報告。");
   } catch (e) { xm("無法產生 Excel，請確認網路後再試一次。"); }
   b.disabled = false; b.textContent = "匯出 Excel 報告";
 });

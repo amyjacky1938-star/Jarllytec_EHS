@@ -477,7 +477,7 @@ const CONFIG = {
   function showPrint(html) {
     html = html.replace(/<script>\s*setTimeout\(function\(\)\{window\.print\(\)\},\d+\)\s*<\\?\/script>/g, "")
       .replace("</head>", "<style>@media screen{html{zoom:var(--z,1)}body{background:#e5e7eb}}</style></head>");
-    var old = document.getElementById("pvWrap"); if (old) old.remove();
+    var old = document.getElementById("pvWrap"); if (old) { try { old.close(); } catch (e) {} old.remove(); }
     /* 用 dialog 開：就算是從另一個彈出視窗裡按的，也會蓋在最上層 */
     var wrap = document.createElement("dialog"); wrap.id = "pvWrap";
     wrap.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#374151;display:flex;flex-direction:column";
@@ -493,7 +493,7 @@ const CONFIG = {
       try { var d = fr.contentDocument, w = d.documentElement.scrollWidth || 1; d.documentElement.style.setProperty("--z", Math.min(1, (fr.clientWidth - 8) / w)); var z = Math.min(1, (fr.clientWidth - 8) / w); setTimeout(function () { try { var hh = Math.ceil(d.documentElement.scrollHeight * (CSS.supports('zoom','1') ? 1 : z)); if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) fr.style.height = Math.max(hh, document.getElementById('pvScroll').clientHeight) + 'px'; } catch (e) {} }, 300); } catch (e) {}
     };
     fr.srcdoc = html;
-    document.getElementById("pvBack").onclick = function () { try { wrap.close(); } catch (e) {} wrap.remove(); document.body.style.overflow = $("dlg") && $("dlg").open ? "hidden" : ""; };
+    document.getElementById("pvBack").onclick = function () { try { wrap.close(); } catch (e) {} wrap.remove(); document.body.style.overflow = ""; };
     document.getElementById("pvPrint").onclick = function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { alert("這個瀏覽器不支援列印，請改用電腦。"); } };
   }
   $("btnPdf").onclick = function () {
