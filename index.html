@@ -27,6 +27,17 @@
       mail:   "https://claude.ai/artifact/MsV4qyhg33SXRRcZ6c3Ddw",   // 管理部：掛號信簽收簿
       patrol: "https://amyjacky1938-star.github.io/Jarllytec_EHS/patrol.html"    // 廠區衛生巡查（巡查限勞安室／管理部／集團管理處；缺失回覆所有部門）
     },
+    /* 消防、飲水機點檢月報表電子簽核（每個廠區每月：單位主管＋職安衛人員）
+       saveApi／readApi：「簽核紀錄-寫入」「簽核紀錄-讀取」流程網址 */
+    fireSign: {
+      saveApi: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/02/workflows/6d94249248334017ac0efec4007de19e/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=YOgxCeexqhfOd3RidL2LIMxib5tzoU4tFnfuYAURdUU",
+      readApi: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/03/workflows/46daa55d16364daa9df3696d15615d80/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=cAtTlVMA6mUWi6yaQi00qlIJUmMZHQ9FGBXSuiDj7YA",
+      start: "2026-12",
+      factories: ["J1", "J2", "J3"],          /* 待我簽核提醒用的廠區 */
+      systems: { fire: "消防", water: "飲水機" },
+      bossDepts: ["集團管理處"],   /* 單位主管欄 */
+      ehsDepts: ["勞安室"]         /* 職安衛人員欄 */
+    },
     /* 首頁「待我簽核」：從各系統讀資料，列出登入者有權簽、但還沒簽的項目
        showDepts：只有這些部門的人首頁會出現（留空＝有簽核權限的人都看得到）
        supervisors：再限定工號，例如 ["200111"]（留空＝不限） */
@@ -195,6 +206,13 @@
     .hello { margin-bottom: 6px; }
   }
   .tile.off { opacity: .55; }
+  .fsign { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 10px 0; }
+  .fsign h4 { margin: 0 0 6px; font-size: 15px; } .fsign .note { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+  .fsign .fr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 0; border-top: 1px dashed var(--line); font-size: 14px; }
+  .fsign .fr:first-of-type { border-top: 0; } .fsign .fr > b { min-width: 44px; }
+  .fsign .rl { display: inline-flex; align-items: center; gap: 6px; } .fsign .rl em { font-style: normal; color: var(--muted); } .fsign .ok { color: #15803d; font-weight: 700; } .fsign .no { color: #b42318; }
+  .fsign button { height: 34px; border-radius: 9px; border: 0; background: var(--brand); color: #fff; font: inherit; font-size: 13px; font-weight: 800; padding: 0 12px; cursor: pointer; }
+  .fsign button:disabled { opacity: .5; }
   .pend { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 16px; padding: 14px 16px; margin: 4px 0 14px; }
   .pend h4 { margin: 0 0 8px; font-size: 15px; color: #9a3412; display: flex; align-items: center; gap: 8px; }
   .pend h4 .n { background: #ea580c; color: #fff; border-radius: 99px; font-size: 12px; padding: 1px 8px; }
@@ -779,6 +797,7 @@
         <button type="button" class="rbtn ghost" id="rmPdf">點檢報表 PDF</button>
         <button type="button" class="rbtn" id="rmExport">匯出 Excel</button>
       </div>
+      <div id="rmSign" class="fsign hidden"></div>
       <div id="rmBody"></div>
     </div>
 
@@ -2850,6 +2869,7 @@ function loadOneDriveImage(imgElementId, fileName) {
   }
   var STN = { ok: "已點檢", no: "未點檢", ab: "異常待改善" };
   function renderMonth() {
+    setTimeout(paintFireSign, 0);
     var box = $("rmBody"), M = S.month[S.sys]; if (!M) return;
     var ym = selYM(), isCur = ym === curYM(), sys0 = S.sys, fromLog = !isCur || !M.hasDone;
     if (fromLog && !S.hist[sys0]) {
@@ -3682,6 +3702,7 @@ function loadOneDriveImage(imgElementId, fileName) {
 
   /* ---------- 切換 ---------- */
   function paint() {
+    setTimeout(function () { try { paintFireSign(); } catch (e) {} }, 0);
     $("rtFire").setAttribute("aria-selected", String(S.sys === "fire"));
     $("rtWater").setAttribute("aria-selected", String(S.sys === "water"));
     $("rvMonth").setAttribute("aria-pressed", String(S.view === "month"));
@@ -3765,6 +3786,69 @@ function loadOneDriveImage(imgElementId, fileName) {
       var a = [r.id, FACT[r.f] || r.f, r.fl, SRC[S.sys].types[r.t] || r.t, r.loc, STN[r.st], r.who, r.when, r.ab]; if (isFire) a.push(r.exp); return a;
     })));
   });
+  /* ---------- 消防月報電子簽核 ---------- */
+  var FS = { rows: null, busy: false };
+  function fsCfg() { return (typeof CONFIG !== "undefined" && CONFIG.fireSign) || null; }
+  function fsMe() { try { return JSON.parse(sessionStorage.getItem("ehs_portal_user") || "null") || {}; } catch (e) { return {}; } }
+  function fsRole(u) { var C = fsCfg(); if (!C || !u || !u.dept) return ""; return C.bossDepts.indexOf(u.dept) >= 0 ? "單位主管" : C.ehsDepts.indexOf(u.dept) >= 0 ? "職安衛人員" : ""; }
+  function fsSys(sys) { var C = fsCfg(); return (C && C.systems && C.systems[sys || S.sys]) || ""; }
+  function fsGet(ym, f, role, sysName) {
+    sysName = sysName || fsSys();
+    var hit = null; (FS.rows || []).forEach(function (o) {
+      if (String(o["系統"]).trim() === sysName && String(o["月份"]).trim().slice(0, 7) === ym && String(o["廠區"]).trim() === f && String(o["角色"]).trim() === role && (!hit || String(o["時間"]) < String(hit["時間"]))) hit = o;
+    });
+    return hit ? { who: String(hit["姓名"]).trim(), d: String(hit["時間"]).trim().slice(0, 10) } : null;
+  }
+  function fsLoad(force) {
+    var C = fsCfg(); if (!C || !C.readApi) return Promise.resolve();
+    if (FS.rows && !force) return Promise.resolve();
+    return fetch(C.readApi, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { FS.rows = Array.isArray(d) ? d : (d && (d.value || d.body && d.body.value)) || []; }).catch(function () { FS.rows = FS.rows || []; });
+  }
+  function paintFireSign() {
+    var box = $("rmSign"), C = fsCfg(), M = S.month[S.sys];
+    if (!box) return;
+    if (!C || !fsSys() || S.view !== "month" || !M) { box.classList.add("hidden"); return; }
+    var ym = selYM(), u = fsMe(), my = fsRole(u), done = ym < curYM();
+    var fs = []; (M.rows || []).forEach(function (r) { if (r.f && fs.indexOf(r.f) < 0) fs.push(r.f); }); fs.sort();
+    var fsel = $("rmFactory").value; if (fsel && fsel !== "all") fs = fs.filter(function (f) { return f === fsel; });
+    box.textContent = ""; box.classList.remove("hidden");
+    box.appendChild(el("h4", { text: "月報表電子簽核（" + ymLabel(ym) + "）" }));
+    if (!C.saveApi || !C.readApi) { box.appendChild(el("p", { class: "note", text: "簽核功能還沒接上流程（CONFIG.fireSign 的 saveApi／readApi）。" })); return; }
+    if (!FS.rows) { box.appendChild(el("p", { class: "note", text: "讀取簽核紀錄中…" })); fsLoad().then(paintFireSign); return; }
+    fs.forEach(function (f) {
+      var row = el("div", { class: "fr" }, [el("b", { text: FACT[f] || f })]);
+      ["單位主管", "職安衛人員"].forEach(function (role) {
+        var sg = fsGet(ym, f, role), rl = el("span", { class: "rl" }, [el("em", { text: role + "：" })]);
+        if (sg) rl.appendChild(el("span", { class: "ok", text: "✔ " + sg.who + "　" + sg.d }));
+        else {
+          rl.appendChild(el("span", { class: "no", text: done ? "未簽" : "月底後簽" }));
+          if (done && my === role) {
+            var bt = el("button", { type: "button", text: "簽核" });
+            bt.addEventListener("click", function () { fsSign(ym, f, role, bt); });
+            rl.appendChild(bt);
+          }
+        }
+        row.appendChild(rl);
+      });
+      box.appendChild(row);
+    });
+    box.appendChild(el("p", { class: "note", text: "單位主管：" + C.bossDepts.join("、") + "；職安衛人員：" + C.ehsDepts.join("、") + "。簽核前請先確認本月未點檢與異常改善情形，簽完會自動帶入報表 PDF。" }));
+  }
+  function fsSign(ym, f, role, bt) {
+    var C = fsCfg(), u = fsMe(); if (!C || !u.name || FS.busy) return;
+    if (!confirm("確認以「" + u.name + "」身分簽核 " + ymLabel(ym) + " " + (FACT[f] || f) + " " + fsSys() + "設備點檢紀錄表（" + role + "）？")) return;
+    FS.busy = true; bt.disabled = true; bt.textContent = "送出中…";
+    var now = new Date(), p = function (n) { return String(n).padStart(2, "0"); };
+    var rec = { "時間": now.getFullYear() + "-" + p(now.getMonth() + 1) + "-" + p(now.getDate()) + " " + p(now.getHours()) + ":" + p(now.getMinutes()) + ":" + p(now.getSeconds()),
+      "系統": fsSys(), "月份": ym, "廠區": f, "角色": role, "姓名": u.name, "工號": String(u.empId || ""), "部門": u.dept || "" };
+    fetch(C.saveApi, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec) }).then(function (r) { if (!r.ok) throw new Error(r.status); })
+      .then(function () { (FS.rows = FS.rows || []).push(rec); FS.busy = false; paintFireSign(); })
+      .catch(function (e) { FS.busy = false; bt.disabled = false; bt.textContent = "簽核"; alert("簽核送出失敗（" + (e.message || e) + "），請再試一次。"); });
+  }
+  function fsText(ym, f, role) { var sg = fsGet(ym, f, role); return sg ? sg.who + "（電子簽核）" + sg.d : ""; }
+  window.openFireSign = function (ym, sys) { window.openRecords("month", sys || "fire"); setTimeout(function () { if (/^\d{4}-\d{2}$/.test(ym)) { $("rmMonth").value = ym; $("rmMonth").dispatchEvent(new Event("change")); } }, 50); };
+
   /* ---------- 各廠點檢報表（列印／另存 PDF） ---------- */
   function hx(v) { return String(v == null ? "" : v).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function printReport() {
@@ -3797,7 +3881,7 @@ function loadOneDriveImage(imgElementId, fileName) {
         return e.fs !== "done" || (d && d.getFullYear() === y && d.getMonth() === mo) || ((toDate(e.done) || {}).getMonth && toDate(e.done).getFullYear() === y && toDate(e.done).getMonth() === mo);
       });
       model.push({
-        name: FACT[f] || f, sum: [g.length, c.ok + c.ab, c.no, c.ab, pct + "%"], head: head,
+        name: FACT[f] || f, sum: [g.length, c.ok + c.ab, c.no, c.ab, pct + "%"], head: head, sign: [fsText(ym, f, "單位主管"), fsText(ym, f, "職安衛人員")],
         rows: g.map(function (r, i) {
           var cells = [i + 1, r.id, src.types[r.t] || r.t, r.fl || "", r.loc || "", r.st === "ok" ? "正常" : r.st === "ab" ? "異常" : "未點檢", r.who || "", r.when || "", r.ab || ""];
           if (isFire) cells.push(r.exp || ""); return { st: r.st, cells: cells };
@@ -3813,7 +3897,7 @@ function loadOneDriveImage(imgElementId, fileName) {
         "<div class='sum'><div><span>設備總數</span><b>" + g.length + "</b></div><div><span>已點檢</span><b>" + (c.ok + c.ab) + "</b></div><div><span>未點檢</span><b class='r'>" + c.no + "</b></div><div><span>異常</span><b class='a'>" + c.ab + "</b></div><div><span>完成率</span><b>" + pct + "%</b></div></div>" +
         "<h3>點檢明細</h3><table><thead><tr>" + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr></thead><tbody>" + body + "</tbody></table>" +
         fxHtml +
-        "<div class='sign'><div>單位主管</div><div>職安衛人員</div></div></section>";
+        "<div class='sign'><div>單位主管<p>" + hx(fsText(ym, f, "單位主管")) + "</p></div><div>職安衛人員<p>" + hx(fsText(ym, f, "職安衛人員")) + "</p></div></div></section>";
     }).join("");
     var css = "@page{size:A4 portrait;margin:12mm 10mm}*{box-sizing:border-box}body{margin:0;font-family:'標楷體','DFKai-SB','BiauKai','TW-Kai','KaiTi','STKaiti',serif;color:#17211c;font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact}" +
       ".bar{position:sticky;top:0;background:#1f3a5a;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px}.bar button{font:inherit;font-weight:700;border:0;border-radius:8px;padding:8px 14px;background:#fff;color:#1f3a5a;cursor:pointer}" +
@@ -3821,7 +3905,7 @@ function loadOneDriveImage(imgElementId, fileName) {
       ".meta{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12px}.sum{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid #c9d3cd;border-radius:6px;margin:10px 0}.sum div{padding:6px 10px;border-right:1px solid #e1e7e3}.sum div:last-child{border:0}.sum span{display:block;font-size:10.5px;color:#55625b}.sum b{font-size:17px}.sum b.r{color:#b42318}.sum b.a{color:#9a5b00}" +
       "h3{font-size:13px;margin:14px 0 6px;padding-left:6px;border-left:3px solid #1f3a5a}table{width:100%;border-collapse:collapse}th,td,button,h1,h3{font-family:inherit}th,td{border:1px solid #c9d3cd;padding:3px 5px;text-align:left;vertical-align:top}th{background:#eef2f0;font-weight:700;white-space:nowrap}tr{break-inside:avoid}" +
       "tr.no td.st{color:#b42318;font-weight:700}tr.ab td{background:#fdf6e9}tr.ab td.st{color:#9a5b00;font-weight:700}.none{color:#55625b}" +
-      ".sign{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:20px;break-inside:avoid}.sign div{border:1px solid #c9d3cd;height:64px;padding:4px 8px;font-size:11px;color:#55625b}" +
+      ".sign{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:20px;break-inside:avoid}.sign div{border:1px solid #c9d3cd;height:64px;padding:4px 8px;font-size:11px;color:#55625b}.sign p{margin:12px 0 0;text-align:center;font-size:13px;color:#17211c}" +
       "@media screen{.page{min-width:720px}}@media print{.page{padding:0;max-width:none;min-width:0}}";
     var title = src.name + "點檢報表_" + ym.replace("-", "") + (Object.keys(groups).length === 1 ? "_" + (FACT[Object.keys(groups)[0]] || Object.keys(groups)[0]).replace(/\s/g, "") : "_各廠");
     var html = "<!doctype html><html lang='zh-Hant'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>" + hx(title) + "</title><style>" + css + "</style></head><body>" +
@@ -3940,7 +4024,8 @@ function loadOneDriveImage(imgElementId, fileName) {
       }
       y += 28; if (!room(124)) newPage();
       var sw = (TW - 24) / 2; ctx.strokeStyle = "#9aa8a0"; ctx.lineWidth = 1.5;
-      ["單位主管", "職安衛人員"].forEach(function (t, k) { var x = M + k * (sw + 24); ctx.strokeRect(x, y, sw, 120); font(19); ctx.fillStyle = "#55625b"; ctx.fillText(t, x + 12, y + 10); });
+      ["單位主管", "職安衛人員"].forEach(function (t, k) { var x = M + k * (sw + 24); ctx.strokeRect(x, y, sw, 120); font(19); ctx.fillStyle = "#55625b"; ctx.fillText(t, x + 12, y + 10);
+        var sgt = (f.sign || [])[k]; if (sgt) { font(24); ctx.fillStyle = "#17211c"; var tw0 = ctx.measureText(sgt).width; ctx.fillText(sgt, x + Math.max(12, (sw - tw0) / 2), y + 56); } });
       y += 120;
     });
     finish();
@@ -4046,6 +4131,10 @@ if ("serviceWorker" in navigator) { window.addEventListener("load", function () 
     return S;
   }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("#pendBox a[data-fire]"); if (!a) return;
+    e.preventDefault(); if (window.openFireSign) window.openFireSign(a.getAttribute("data-fire"), a.getAttribute("data-sys"));
+  });
   window.loadPending = function (u) {
     var C = P(), box = document.getElementById("pendBox"), L = (window.__EHS_CFG && window.__EHS_CFG.links) || {};
     if (!C || !u || !box) return;
@@ -4072,6 +4161,18 @@ if ("serviceWorker" in navigator) { window.addEventListener("load", function () 
         monthsFrom(c.start).forEach(function (ym) { if (!S[c.dept + "|" + ym]) items.push({ k: x[1], d: ym + "　" + c.dept, h: L[x[0]] + "?mon=" + ym, s: ym }); });
       }));
     });
+    /* 消防、飲水機月報：各廠區每月（單位主管／職安衛人員） */
+    var FSC = (window.__EHS_CFG || {}).fireSign, myRole = FSC ? ((FSC.bossDepts || []).indexOf(u.dept) >= 0 ? "單位主管" : (FSC.ehsDepts || []).indexOf(u.dept) >= 0 ? "職安衛人員" : "") : "";
+    if (FSC && FSC.readApi && myRole) jobs.push(read(FSC.readApi).then(function (rows) {
+      var S = {}; rows.forEach(function (o) { if (pick(o, "角色") === myRole) S[pick(o, "系統") + "|" + pick(o, "月份").slice(0, 7) + "|" + pick(o, "廠區")] = 1; });
+      var SY = FSC.systems || { fire: "消防" };
+      Object.keys(SY).forEach(function (sys) {
+        monthsFrom(FSC.start).forEach(function (ym) {
+          var miss = (FSC.factories || []).filter(function (f) { return !S[SY[sys] + "|" + ym + "|" + f]; });
+          if (miss.length) items.push({ k: SY[sys] + "點檢", d: ym + "　" + miss.join("、") + "（" + myRole + "）", h: "#", fire: ym, sys: sys, s: ym });
+        });
+      });
+    }));
     /* 廠區衛生巡查：待簽核的巡查紀錄（自己巡的不能自己簽） */
     if (C.patrol && C.patrol.api && L.patrol && (C.patrol.depts || []).indexOf(u.dept) >= 0) jobs.push(read(C.patrol.api).then(function (rows) {
       var by = {};
@@ -4091,7 +4192,7 @@ if ("serviceWorker" in navigator) { window.addEventListener("load", function () 
     Promise.all(jobs.map(function (j) { return j.catch(function () { return null; }); })).then(function () {
       if (!items.length) { box.classList.add("hidden"); box.innerHTML = ""; return; }
       items.sort(function (a, b) { return a.s < b.s ? -1 : 1; });
-      box.innerHTML = "<h4>✍️ 待我簽核 <span class='n'>" + items.length + "</span></h4>" + items.map(function (x) { return "<a href='" + esc(x.h) + "'><b>" + esc(x.k) + "</b><span>" + esc(x.d) + "</span><i>去簽核 ›</i></a>"; }).join("");
+      box.innerHTML = "<h4>✍️ 待我簽核 <span class='n'>" + items.length + "</span></h4>" + items.map(function (x) { return "<a href='" + esc(x.h) + "'" + (x.fire ? " data-fire='" + esc(x.fire) + "' data-sys='" + esc(x.sys || "fire") + "'" : "") + "><b>" + esc(x.k) + "</b><span>" + esc(x.d) + "</span><i>去簽核 ›</i></a>"; }).join("");
     });
   };
 })();
