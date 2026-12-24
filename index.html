@@ -3237,6 +3237,8 @@ function loadOneDriveImage(imgElementId, fileName) {
   function saveBlob(blob, name) {
     var file = null; try { file = new File([blob], name, { type: blob.type }); } catch (e) {}
     /* 只有手機／平板用「分享」選單存檔；電腦（含安裝成 App、觸控筆電）一律直接下載 */
+    /* 手機：一律先開頁內畫面（有返回鍵），再按「儲存／分享」或「下載」，各種手機都按得動 */
+    if (isPhone() && window.saveFileUI) { window.saveFileUI(blob, name); return Promise.resolve(); }
     if (isPhone() && canShareFile(file)) return shareFile(blob, name, file);
     dlBlob(blob, name); return Promise.resolve();
   }
@@ -4385,6 +4387,36 @@ if ("serviceWorker" in navigator) { window.addEventListener("load", function () 
       items.sort(function (a, b) { return a.s < b.s ? -1 : 1; });
       box.innerHTML = "<h4>✍️ 待我簽核 <span class='n'>" + items.length + "</span></h4>" + items.map(function (x) { return "<a href='" + esc(x.h) + "'" + (x.fire ? " data-fire='" + esc(x.fire) + "' data-sys='" + esc(x.sys || "fire") + "'" : "") + "><b>" + esc(x.k) + "</b><span>" + esc(x.d) + "</span><i>去簽核 ›</i></a>"; }).join("");
     });
+  };
+})();
+</script>
+<script>
+/* 匯出檔案：電腦直接下載；手機開一個頁內畫面（有返回鍵），再按「儲存／分享」 */
+(function () {
+  function isPhone() { return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1); }
+  function dl(blob, name) { var u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+  window.saveFileUI = function (blob, name) {
+    if (!isPhone()) return dl(blob, name);
+    var file = null; try { file = new File([blob], name, { type: blob.type }); } catch (e) {}
+    var canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+    var u = URL.createObjectURL(blob);
+    var d = document.createElement("dialog"); d.id = "fileWrap";
+    d.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#f3f4f6;font-family:inherit";
+    d.innerHTML = "<div style='display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;background:#111827;color:#fff'>" +
+      "<button type='button' id='fwBack' style='min-height:42px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:#fff;color:#111;font:inherit;font-weight:800;padding:0 14px'>← 返回</button><b style='flex:1;font-size:15px'>檔案已準備好</b></div>" +
+      "<div style='padding:28px 20px;text-align:center'><div style='font-size:46px'>📄</div><p id='fwName' style='font-weight:800;word-break:break-all;margin:10px 0 6px'></p>" +
+      "<p style='color:#6b7280;font-size:14px;margin:0 0 22px'>" + (canShare ? "按「儲存／分享」後，選「儲存到檔案」或傳到 LINE、Email。" : "按「下載」儲存檔案。") + "</p>" +
+      (canShare ? "<button type='button' id='fwShare' style='display:block;width:100%;max-width:340px;margin:0 auto 12px;min-height:52px;border:0;border-radius:14px;background:#2563eb;color:#fff;font:inherit;font-size:17px;font-weight:800'>儲存／分享</button>" : "") +
+      "<a id='fwDl' style='display:block;width:100%;max-width:340px;box-sizing:border-box;margin:0 auto;min-height:52px;line-height:52px;border-radius:14px;border:2px solid #2563eb;color:#2563eb;background:#fff;font-size:17px;font-weight:800;text-decoration:none'>下載</a></div>";
+    document.body.appendChild(d);
+    d.querySelector("#fwName").textContent = name;
+    var a = d.querySelector("#fwDl"); a.href = u; a.download = name;
+    function close() { try { d.close(); } catch (e) {} d.remove(); document.body.style.overflow = ""; setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+    d.querySelector("#fwBack").onclick = close;
+    d.addEventListener("cancel", function (e) { e.preventDefault(); close(); });
+    var sh = d.querySelector("#fwShare");
+    if (sh) sh.onclick = function () { navigator.share({ files: [file], title: name }).catch(function () {}); };
+    try { d.showModal(); } catch (e) { d.setAttribute("open", ""); }
   };
 })();
 </script>
