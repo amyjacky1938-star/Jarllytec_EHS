@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>公務車點檢｜兆利 EHS</title>
+<meta name="theme-color" content="#0e7490">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="公務車點檢">
+<link rel="apple-touch-icon" href="https://amyjacky1938-star.github.io/Jarllytec_EHS/icon-192.png">
+<script>
+/* ===== 設定區：只需要改這裡 ===== */
+const CONFIG = {
+  /* Power Automate「公務車點檢-寫入」流程的 HTTP 網址 */
+  saveApi: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/11/workflows/3b94979fb6574f75afc5545050732035/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=hueVQm0C6IEwCBz523QU9OR1zlSTgG1MSlFfptDko8c",
+  /* Power Automate「公務車點檢-讀取」流程的 HTTP 網址 */
+  readApi: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/30/workflows/d53df259f39342b88cc89d94989921ec/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=Uer_LmriJBA6FLbiAVcHX9cGzGQHwrrU6Ii4OgsoUY4",
+  portal: "https://amyjacky1938-star.github.io/Jarllytec_EHS/",
+  pageUrl: "https://amyjacky1938-star.github.io/Jarllytec_EHS/car.html",
+  formCode: "ETB4201_A",
+  formName: "一般公務車輛每日作業前檢點表",
+  company: "兆利科技工業股份有限公司",
+  /* 系統啟用日：這天以前沒有紀錄的日子不畫斜線 */
+  startDate: "2026-12-24",
+  /* 管理權限：可匯出明細、列印 QR Code */
+  adminDepts: ["勞安室", "管理部", "集團管理處"],
+  /* 可以幫所有部門簽核的部門／工號（工號留空＝該部門的人都可以） */
+  proxyDepts: ["集團管理處"],
+  proxySigners: [],
+  /* 簽核名單（填工號）。沒填＝負責部門登入的人都能簽 */
+  signers: {},
+  /* 公務車清單（多一台就多一行）。dept：每月簽核的部門 */
+  cars: [
+    { code: "APG-3738", name: "APG-3738", dept: "管理部", na: [], note: "" }
+  ],
+  /* 每三個月定期檢查（ETB4202）10 個項目 */
+  qFormCode: "ETB4202_A",
+  qFormName: "一般公務車輛每三個月定期檢查記錄表",
+  qitems: [
+    { no: 1, name: "引擎齒輪油是否正常", how: "目視、動作測試" },
+    { no: 2, name: "煞車、離合器系統是否正常", how: "目視、動作測試" },
+    { no: 3, name: "空氣濾清器是否正常", how: "目視" },
+    { no: 4, name: "汽油濾清器是否正常", how: "目視" },
+    { no: 5, name: "電瓶樁頭、電瓶水是否正常", how: "目視" },
+    { no: 6, name: "輪胎狀況是否正常", how: "目視、儀器測量" },
+    { no: 7, name: "轉向接桿及方向盤游隙是否正常", how: "目視、儀器測量" },
+    { no: 8, name: "前束調整是否正常", how: "目視" },
+    { no: 9, name: "各部燈光效用是否正常", how: "目視" },
+    { no: 10, name: "其他保持安全性能之必要事項(安全帶、雨刷、後視鏡、喇叭)是否正常", how: "目視" }
+  ],
+  /* 17 個檢點項目（依 TB4201 一般公務車輛每日作業前檢點表） */
+  items: [
+    { no: 1, name: "制動器", how: "動作測試" },
+    { no: 2, name: "引擎機油量", how: "目視" },
+    { no: 3, name: "風扇皮帶", how: "目視、儀器測量" },
+    { no: 4, name: "冷卻水量", how: "目視" },
+    { no: 5, name: "動力轉向轉油量", how: "目視" },
+    { no: 6, name: "燃油量", how: "目視" },
+    { no: 7, name: "後視鏡", how: "目視" },
+    { no: 8, name: "喇叭", how: "目視、動作測試" },
+    { no: 9, name: "雨刷", how: "目視" },
+    { no: 10, name: "引擎運轉情形", how: "目視、動作測試" },
+    { no: 11, name: "儀表板（含各種儀器）", how: "目視" },
+    { no: 12, name: "剎車", how: "動作測試" },
+    { no: 13, name: "方向盤（含控制裝置）", how: "動作測試" },
+    { no: 14, name: "溫度表", how: "目視" },
+    { no: 15, name: "外部檢查（含連結裝置）", how: "目視" },
+    { no: 16, name: "方向燈、頭燈、煞車燈、夜間燈、儀錶燈", how: "目視" },
+    { no: 17, name: "電瓶配線", how: "目視" }
+  ]
+};
+</script>
+<style>
+  :root { --bg:#f2f7f8; --ink:#14232a; --muted:#52646b; --line:#d9e6e9; --brand:#0e7490; --brand-2:#0891b2; --soft:#e0f2f7;
+          --bad:#b42318; --bad-soft:#fdecea; --warn:#9a5b00; --warn-soft:#fdf1dc; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .hidden { display: none !important; }
+  header { background: var(--brand); color: #fff; padding: 14px 16px 18px; border-radius: 0 0 22px 22px; }
+  .hrow { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; row-gap: 8px; }
+  .plate { background: #fff; border-radius: 10px; padding: 5px 9px; display: flex; }
+  .plate img { height: 26px; width: auto; display: block; }
+  .brand h1 { margin: 0; font-size: 18px; }
+  .brand p { margin: 1px 0 0; font-size: 12px; opacity: .85; }
+  @media (max-width: 560px) { .hrow { align-items: flex-start; } .brand > div:last-child { flex-basis: 100%; } .plate img { height: 22px; } }
+  a.home { color: #fff; text-decoration: none; font-size: 13px; font-weight: 800; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 6px 12px; white-space: nowrap; flex: none; }
+  main { max-width: 1100px; margin: 0 auto; padding: 0 14px 40px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px 16px; margin-top: 14px; }
+  .area { display: flex; gap: 12px; align-items: center; }
+  .area .ic { width: 52px; height: 52px; border-radius: 14px; background: var(--soft); color: var(--brand); display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 26px; }
+  .area b { display: block; font-size: 20px; }
+  .area span { color: var(--muted); font-size: 14px; }
+  label.f { display: block; font-weight: 700; font-size: 14px; margin: 0 0 6px; color: #36423c; }
+  input[type=text], input[type=month], input[type=date], input[type=number], select, textarea { width: 100%; border: 1px solid #c4cfc8; border-radius: 12px; padding: 0 12px; height: 48px; font: inherit; font-size: 16px; background: #fafcfb; color: var(--ink); }
+  .bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .bar > div { flex: 1 1 160px; min-width: 0; overflow: hidden; }
+  input[type=date], input[type=month] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; line-height: 46px; }
+  input[type=date]::-webkit-date-and-time-value, input[type=month]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+  button.pri, button.sec { height: 48px; border-radius: 12px; font: inherit; font-weight: 800; font-size: 15px; padding: 0 16px; cursor: pointer; }
+  button.pri { background: var(--brand); color: #fff; border: 0; }
+  button.sec { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .it { border-bottom: 1px solid #edf1ee; padding: 12px 0; }
+  .it .top { display: flex; align-items: center; gap: 6px; }
+  .it .nm { flex: 1; font-size: 16px; font-weight: 700; min-width: 0; }
+  .it .nm small { display: block; font-size: 12px; color: var(--muted); font-weight: 500; }
+  .it .no { width: 26px; height: 26px; border-radius: 50%; background: var(--soft); color: var(--brand); font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none; }
+  .tg { border: 2px solid var(--line); background: #fff; border-radius: 12px; height: 44px; min-width: 56px; padding: 0 6px; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; color: #64748b; flex: none; }
+  .tg.okon { background: #15803d; border-color: #15803d; color: #fff; }
+  .tg.badon { background: var(--bad); border-color: var(--bad); color: #fff; }
+  .tg.naon { background: #64748b; border-color: #64748b; color: #fff; }
+  .it.na .nm { color: #94a3b8; text-decoration: line-through; }
+  .meas { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0 32px; }
+  .meas label { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; background: #f6f8f7; border-radius: 10px; padding: 6px 8px; }
+  .meas input { width: 86px; height: 38px; font-size: 16px; }
+  .meas select { width: 76px; height: 38px; }
+  .meas .warnv { color: var(--warn); font-size: 12px; }
+  .fix { margin: 8px 0 0 32px; }
+  .fix input { height: 42px; border-color: #f3c2bd; background: #fffafa; }
+  .prog { font-size: 14px; color: var(--muted); margin-top: 10px; text-align: right; }
+  .big { width: 100%; border: 0; border-radius: 16px; font: inherit; font-weight: 800; cursor: pointer; background: var(--brand); color: #fff; height: 70px; font-size: 20px; margin-top: 16px; }
+  .big small { display: block; font-size: 13px; font-weight: 500; opacity: .9; }
+  .note { font-size: 13px; color: var(--muted); line-height: 1.6; margin-top: 12px; }
+  .msg { border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-top: 12px; line-height: 1.55; }
+  .msg.info { background: var(--soft); color: var(--brand); }
+  .msg.warn { background: var(--warn-soft); color: var(--warn); }
+  .msg.err { background: var(--bad-soft); color: var(--bad); }
+  .done { text-align: center; padding: 30px 16px; }
+  .done .ring { width: 84px; height: 84px; border-radius: 50%; background: var(--soft); color: var(--brand); display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; font-size: 40px; }
+  table.y { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 12px; }
+  table.y th, table.y td { border-bottom: 1px solid #f0f3f1; text-align: center; padding: 8px 4px; }
+  table.y th { color: #64748b; font-weight: 600; font-size: 12px; }
+  table.y td.nm { text-align: left; font-weight: 700; white-space: nowrap; padding-left: 8px; }
+  table.y td.cur { background: #f6faf7; }
+  table.y.m th, table.y.m td { padding: 7px 2px; min-width: 26px; }
+  table.y.m td.o { color: #15803d; font-weight: 800; } table.y.m td.x { color: var(--bad); font-weight: 800; } table.y.m td.s { color: #b6c2c6; }
+  table.y.m th.we { color: #c0cacd; }
+  .risk { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 8px 0 0 32px; font-size: 14px; font-weight: 700; }
+  .risk button { height: 38px; border-radius: 10px; border: 2px solid var(--line); background: #fff; font: inherit; font-size: 13px; font-weight: 800; padding: 0 10px; cursor: pointer; color: #475569; }
+  .risk button.on { background: var(--bad); border-color: var(--bad); color: #fff; }
+  .bl { margin-top: 10px; font-size: 14px; } .bl li { margin: 4px 0; }
+  .mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 14px; background: var(--soft); padding: 4px; border-radius: 12px; }
+  .mode button { min-height: 44px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 14px; font-weight: 800; color: var(--muted); cursor: pointer; }
+  .mode button.on { background: #fff; color: var(--brand); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .qs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .qs div { border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; font-size: 13px; color: var(--muted); }
+  .qs b { display: block; font-size: 15px; color: var(--ink); } .qs .ok b { color: #15803d; } .qs .x b { color: var(--bad); } .qs .miss b { color: var(--bad); }
+  .pill { display: inline-block; border-radius: 999px; padding: 3px 8px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+  .pill.ok { background: #dcefe3; color: #14532d; } .pill.bad { background: var(--bad); color: #fff; } .pill.miss { background: var(--bad-soft); color: var(--bad); } .pill.wait { background: #f1f5f9; color: #64748b; }
+  .tw { overflow-x: auto; }
+  .signbox { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-top: 14px; background: #fbfdfc; }
+  .sbh { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .sbh span { font-size: 14px; color: var(--muted); }
+  .sbh span.sok { color: var(--brand); font-weight: 700; }
+  .qrs { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .qr { border: 2px solid var(--brand); border-radius: 14px; padding: 14px; text-align: center; background: #fff; page-break-inside: avoid; }
+  .qr h3 { margin: 0 0 2px; font-size: 13px; color: var(--brand); }
+  .qr b { display: block; font-size: 18px; margin-bottom: 8px; }
+  .qr .im img { width: 170px; height: 170px; }
+  .qr .d { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  @media print { header, .noprint { display: none !important; } body { background: #fff; } .card { border: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div class="brand">
+      <div class="plate"><img src="data:image/png;base64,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" alt="兆利科技"></div>
+      <div><h1>公務車點檢</h1><p>一般公務車輛每日作業前檢點（ETB4201）</p></div>
+    </div>
+    <a class="home noprint" id="homeLink" href="#">⌂ 平台入口</a>
+  </div>
+</header>
+<main>
+  <!-- 現場點檢 -->
+  <section id="vScan" class="hidden">
+    <div class="card">
+      <div class="area"><div class="ic">🚗</div><div><b id="gName">-</b><span id="gSub"></span></div></div>
+      <div class="bar" style="margin-top:14px">
+        <div><label class="f" for="who">檢點人</label><input type="text" id="who" autocomplete="name" placeholder="你的姓名"></div>
+        <div><label class="f" for="chkDate">檢點日期</label><input type="date" id="chkDate"></div>
+      </div>
+      <div id="lastMsg" class="msg info hidden"></div>
+      <div class="mode" role="tablist">
+        <button type="button" id="mD" class="on">開車前每日點檢</button>
+        <button type="button" id="mQ">每三個月定期檢查</button>
+      </div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <b id="itTitle">逐項檢點（共 17 項）</b>
+        <button type="button" class="sec" id="btnAllOk" style="height:38px;font-size:13px">其餘未點的全部設為正常</button>
+      </div>
+      <div id="items"></div>
+      <div class="prog" id="prog"></div>
+      <div id="scanErr" class="msg err hidden"></div>
+      <button type="button" class="big" id="btnSend" disabled>送出<small id="sendSub"></small></button>
+      <p class="note" id="itNote">開車前逐項檢點，每一項都要選「正常／異常／不適用」。選「異常」要評估危害風險並填改善措施。當天沒用車就不用點。</p>
+    </div>
+  </section>
+
+  <section id="vDone" class="hidden">
+    <div class="card done">
+      <div class="ring">✓</div>
+      <h2 id="doneT" style="margin:0 0 6px">已送出</h2>
+      <p id="doneS" class="note" style="margin:0 0 16px"></p>
+      <button type="button" class="sec" onclick="location.reload()">重新填寫</button>
+    </div>
+  </section>
+
+  <section id="vGate" class="hidden">
+    <div class="card" style="text-align:center;padding:28px 18px">
+      <h2 style="margin:0 0 8px">請先登入平台</h2>
+      <p class="note" style="margin:0 0 16px">公務車點檢紀錄需要從「兆利 EHS 智慧管理平台」用工號登入後再進入。<br>開車前點檢請直接掃描車上的 QR Code。</p>
+      <a id="gateLink" href="#" style="display:inline-block;text-decoration:none;padding:12px 22px;border-radius:12px;background:#0e7490;color:#fff;font-weight:800">前往平台登入</a>
+    </div>
+  </section>
+
+  <!-- 紀錄 -->
+  <section id="vRec" class="hidden">
+    <div class="card">
+      <div class="bar">
+        <div><label class="f" for="mon">月份</label><input type="month" id="mon"></div>
+        <button type="button" class="pri" id="btnLoad" style="flex:none">重新整理</button>
+      </div>
+      <div class="tw"><table class="y" id="yGrid"></table></div>
+      <p class="note">○ 正常　✕ 有異常　／ 當天未使用。同一天點了好幾次，以最後一次為準。</p>
+      <div id="badList"></div>
+      <div style="margin-top:16px"><b>每三個月定期檢查（<span id="qYear"></span> 年）</b><div class="qs" id="qBox"></div></div>
+      <div id="signBox" class="signbox">
+        <div class="sbh"><b>主管電子簽核</b><span id="signState"></span></div>
+        <div id="signForm" class="bar hidden" style="margin-top:10px">
+          <div><label class="f" for="sgName">簽核主管</label><input type="text" id="sgName" readonly></div>
+          <button type="button" class="pri" id="btnSign" style="flex:none">確認簽核本月紀錄</button>
+        </div>
+        <div id="signMsg" class="msg hidden"></div>
+      </div>
+      <div class="bar" style="margin-top:14px">
+        <button type="button" class="pri" id="btnPdf" style="flex:none">下載每日點檢 PDF</button>
+        <button type="button" class="pri" id="btnQPdf" style="flex:none">下載本季定期檢查 PDF</button>
+        <button type="button" class="sec" id="btnRaw" style="flex:none">匯出明細 Excel</button>
+        <button type="button" class="sec" id="btnQrPage" style="flex:none" onclick="location.search='?view=qr'">列印 QR Code</button>
+      </div>
+      <div id="recMsg" class="msg hidden"></div>
+    </div>
+  </section>
+
+  <section id="vQr" class="hidden">
+    <div class="card noprint"><div class="bar"><button type="button" class="pri" onclick="window.print()" style="flex:none">列印</button><button type="button" class="sec" onclick="location.search=''" style="flex:none">回紀錄</button></div></div>
+    <div class="card"><div class="qrs" id="qrs"></div></div>
+  </section>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function p2(n) { return String(n).padStart(2, "0"); }
+  function ymd(d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); }
+  function hm(d) { return p2(d.getHours()) + ":" + p2(d.getMinutes()); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>'"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c]; }); }
+  function show(id) { ["vScan", "vDone", "vRec", "vQr", "vGate"].forEach(function (v) { $(v).classList.toggle("hidden", v !== id); }); }
+  function genBy(code) { code = String(code || "").toUpperCase(); return CONFIG.cars.filter(function (g) { return g.code.toUpperCase() === code; })[0] || null; }
+  $("homeLink").href = CONFIG.portal;
+
+  async function post(url, obj) {
+    var ctrl = new AbortController(), t = setTimeout(function () { ctrl.abort(); }, 30000);
+    try {
+      var r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(obj || {}), signal: ctrl.signal });
+      var txt = await r.text();
+      if (!r.ok) throw new Error("伺服器回應 " + r.status);
+      try { return txt ? JSON.parse(txt) : {}; } catch (e) { return { raw: txt }; }
+    } catch (e) { if (e.name === "AbortError") throw new Error("等候超過 30 秒"); throw e; }
+    finally { clearTimeout(t); }
+  }
+  /* 網路不穩時先存在手機，下次打開自動補送 */
+  var QK = "car_queue_v1";
+  function qGet() { try { return JSON.parse(localStorage.getItem(QK) || "[]"); } catch (e) { return []; } }
+  function qSet(a) { try { localStorage.setItem(QK, JSON.stringify(a)); } catch (e) {} }
+  async function flush() { var a = qGet(), left = []; if (!a.length || !CONFIG.saveApi) return; for (var i = 0; i < a.length; i++) { try { await post(CONFIG.saveApi, a[i]); } catch (e) { left.push(a[i]); } } qSet(left); }
+
+  function portalUser() { try { var u = JSON.parse(sessionStorage.getItem("ehs_portal_user") || "null"); if (u && u.name) return u; } catch (e) {} return null; }
+  var ME = portalUser();
+  function isAdmin() { return !!ME && CONFIG.adminDepts.indexOf(ME.dept) >= 0; }
+  function canSign(dept) {
+    if (!ME) return false;
+    if (CONFIG.proxyDepts.indexOf(ME.dept) >= 0 && (!CONFIG.proxySigners.length || CONFIG.proxySigners.indexOf(String(ME.empId || "")) >= 0)) return true;
+    if (ME.dept !== dept) return false;
+    var L = CONFIG.signers[dept]; return !L || !L.length || L.indexOf(String(ME.empId || "")) >= 0;
+  }
+
+  /* ---------- 現場點檢 ---------- */
+  var G = null, ST = {}, RK = {}, FX = {}, MODE = "d";
+  function IT() { return MODE === "q" ? CONFIG.qitems : CONFIG.items; }
+  var RISKS = [["V", "V 嚴重性危害"], ["?", "？ 可能性危害"], ["-", "－ 無危害"]];
+  function paint() {
+    var box = $("items"); box.textContent = "";
+    IT().forEach(function (it) {
+      var s = ST[it.no], d = document.createElement("div"); d.className = "it" + (s === "na" ? " na" : "");
+      var top = document.createElement("div"); top.className = "top";
+      top.innerHTML = "<span class='no'>" + it.no + "</span><div class='nm'>" + esc(it.name) + "<small>" + esc(it.how) + "</small></div>";
+      [["ok", "正常", "okon"], ["bad", "異常", "badon"], ["na", "不適用", "naon"]].forEach(function (b) {
+        var bt = document.createElement("button"); bt.type = "button"; bt.className = "tg" + (s === b[0] ? " " + b[2] : ""); bt.textContent = b[1];
+        bt.onclick = function () { ST[it.no] = b[0]; paint(); }; top.appendChild(bt);
+      });
+      d.appendChild(top);
+      if (s === "bad") {
+        var rk = document.createElement("div"); rk.className = "risk"; rk.appendChild(document.createTextNode("危害風險："));
+        RISKS.forEach(function (r) { var b = document.createElement("button"); b.type = "button"; b.textContent = r[1]; if (RK[it.no] === r[0]) b.className = "on"; b.onclick = function () { RK[it.no] = r[0]; paint(); }; rk.appendChild(b); });
+        d.appendChild(rk);
+        var fx = document.createElement("div"); fx.className = "fix";
+        var fi = document.createElement("input"); fi.type = "text"; fi.placeholder = "改善措施（必填），例如：已補充機油"; fi.value = FX[it.no] || "";
+        fi.oninput = function () { FX[it.no] = fi.value; updateSend(); }; fx.appendChild(fi); d.appendChild(fx);
+      }
+      box.appendChild(d);
+    });
+    updateSend();
+  }
+  function missing() {
+    var out = [];
+    IT().forEach(function (it) {
+      var s = ST[it.no];
+      if (!s) { out.push(it.no + " 未選"); return; }
+      if (s === "bad" && !RK[it.no]) out.push(it.no + " 危害風險未選");
+      if (s === "bad" && !String(FX[it.no] || "").trim()) out.push(it.no + " 改善措施未填");
+    });
+    return out;
+  }
+  function updateSend() {
+    var n = IT().filter(function (it) { return ST[it.no]; }).length, miss = missing();
+    $("prog").textContent = "已選 " + n + "／" + IT().length;
+    $("btnSend").disabled = miss.length > 0;
+    $("sendSub").textContent = miss.length ? "還差：" + miss.slice(0, 3).join("、") + (miss.length > 3 ? "…等 " + miss.length + " 項" : "") : "全部完成，可以送出";
+  }
+  function initScan(code) {
+    G = genBy(code);
+    if (!G) { show("vGate"); $("gateLink").href = CONFIG.portal; return; }
+    $("gName").textContent = G.name; $("gSub").textContent = "負責部門：" + G.dept + (G.note ? "｜" + G.note : "");
+    $("who").value = (ME && ME.name) || (function () { try { return localStorage.getItem("car_inspector") || ""; } catch (e) { return ""; } })();
+    if (ME && ME.name) $("who").readOnly = true;
+    $("chkDate").value = ymd(new Date()); $("chkDate").max = ymd(new Date());
+    ST = {}; RK = {}; FX = {};
+    (G.na || []).forEach(function (no) { ST[no] = "na"; });
+    try { var last = JSON.parse(localStorage.getItem("car_last_" + G.code) || "null"); if (last) { $("lastMsg").textContent = "這台車你上次點檢：" + last; $("lastMsg").classList.remove("hidden"); } } catch (e) {}
+    function setMode(m) {
+      MODE = m; ST = {}; RK = {}; FX = {}; if (m === "d") (G.na || []).forEach(function (no) { ST[no] = "na"; });
+      $("mD").className = m === "d" ? "on" : ""; $("mQ").className = m === "q" ? "on" : "";
+      $("itTitle").textContent = (m === "q" ? "定期檢查" : "逐項檢點") + "（共 " + IT().length + " 項）";
+      $("itNote").textContent = m === "q" ? "依職業安全衛生管理辦法，每三個月就車輛各項安全性能定期實施檢查一次。每一項都要選「正常／異常／不適用」，選「異常」要評估危害風險並填改善措施。" : "開車前逐項檢點，每一項都要選「正常／異常／不適用」。選「異常」要評估危害風險並填改善措施。當天沒用車就不用點。";
+      $("who").previousElementSibling.textContent = m === "q" ? "實施檢查者" : "檢點人"; $("chkDate").previousElementSibling.textContent = m === "q" ? "檢查日期" : "檢點日期";
+      paint();
+    }
+    $("mD").onclick = function () { setMode("d"); }; $("mQ").onclick = function () { setMode("q"); };
+    show("vScan"); setMode(Q.get("q") ? "q" : "d"); flush();
+  }
+  $("btnAllOk").onclick = function () { IT().forEach(function (it) { if (!ST[it.no]) ST[it.no] = "ok"; }); paint(); };
+  $("btnSend").onclick = async function () {
+    var who = $("who").value.trim(), err = $("scanErr"), d = $("chkDate").value;
+    err.classList.add("hidden");
+    if (!who) { err.textContent = "請填寫檢點人。"; err.classList.remove("hidden"); $("who").focus(); return; }
+    if (!d) { err.textContent = "請選擇檢點日期。"; err.classList.remove("hidden"); return; }
+    if (missing().length) return updateSend();
+    try { localStorage.setItem("car_inspector", who); } catch (e) {}
+    var bad = IT().filter(function (it) { return ST[it.no] === "bad"; }), na = IT().filter(function (it) { return ST[it.no] === "na"; });
+    var now = new Date(), rec = {
+      "提交時間": ymd(now) + " " + hm(now) + ":" + p2(now.getSeconds()), "日期": d, "設備代碼": G.code, "設備": G.name, "部門": G.dept,
+      "結果": (MODE === "q" ? "定期檢查-" : "") + (bad.length ? "有異常" : "全部正常"),
+      "異常項目": bad.map(function (it) { return it.no; }).join("、"),
+      "風險評估": bad.map(function (it) { return it.no + "：" + RK[it.no]; }).join("；"),
+      "改善措施": bad.map(function (it) { return it.no + "：" + String(FX[it.no]).trim(); }).join("；"),
+      "不適用項目": na.map(function (it) { return it.no; }).join("、"),
+      "檢查人": who, "工號": (ME && ME.empId) || ""
+    };
+    $("btnSend").disabled = true; $("sendSub").textContent = "送出中…";
+    var queued = false;
+    if (!CONFIG.saveApi) queued = true; else { try { await post(CONFIG.saveApi, rec); } catch (e) { queued = true; } }
+    if (queued) { var q = qGet(); q.push(rec); qSet(q); }
+    try { localStorage.setItem("car_last_" + G.code, d + "（" + who + "）" + (bad.length ? "，異常 " + bad.length + " 項" : "，全部正常")); } catch (e) {}
+    $("doneT").textContent = MODE === "q" ? (bad.length ? "定期檢查已送出（有 " + bad.length + " 項異常）" : "定期檢查已送出，全部正常") : bad.length ? "已送出（有 " + bad.length + " 項異常）" : "已送出，全部正常，行車平安";
+    $("doneS").textContent = G.name + "｜" + d + "｜" + who + (queued ? "｜網路不穩，已先存在手機，下次打開會自動補送。" : "") + (bad.length ? "｜有異常請先處理或通知管理部，必要時不要開車。" : "");
+    show("vDone");
+  };
+
+  /* ---------- 紀錄 ---------- */
+  var ROWS = [], QROWS = [], SIGNS = {};
+  function pick(o, k) { var v = o[k]; return v == null ? "" : String(v).trim(); }
+  function normDate(v) {
+    var s = String(v || "").trim(), m;
+    if (/^\d+(\.\d+)?$/.test(s) && +s > 30000) { var x = new Date(Math.round((+s - 25569) * 86400000)); return x.getUTCFullYear() + "-" + p2(x.getUTCMonth() + 1) + "-" + p2(x.getUTCDate()); }
+    if ((m = s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))) return m[1] + "-" + p2(m[2]) + "-" + p2(m[3]);
+    if ((m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))) return m[3] + "-" + p2(m[1]) + "-" + p2(m[2]);
+    return "";
+  }
+  function loadRows(data) {
+    var arr = Array.isArray(data) ? data : (data && (data.value || data.body && data.body.value || data.rows)) || [];
+    ROWS = []; QROWS = []; SIGNS = {};
+    arr.forEach(function (o) {
+      var r = { t: pick(o, "提交時間"), d: normDate(pick(o, "日期")), code: pick(o, "設備代碼").toUpperCase(), dept: pick(o, "部門"), res: pick(o, "結果"),
+        bad: pick(o, "異常項目"), risk: pick(o, "風險評估"), fix: pick(o, "改善措施"), na: pick(o, "不適用項目"), who: pick(o, "檢查人"), raw: o };
+      if (r.res === "主管簽核") { var k = r.dept + "|" + pick(o, "異常項目").slice(0, 7); if (!SIGNS[k] || r.t < SIGNS[k].t) SIGNS[k] = { who: r.who, d: r.d, t: r.t }; return; }
+      if (r.d && r.code) { if (r.res.indexOf("定期檢查") === 0) { r.res = r.res.replace("定期檢查-", ""); QROWS.push(r); } else ROWS.push(r); }
+    });
+  }
+  /* 該車該日的最後一筆 */
+  function recOf(code, day) { var best = null; ROWS.forEach(function (r) { if (r.code === code.toUpperCase() && r.d === day && (!best || r.t > best.t)) best = r; }); return best; }
+  function curYm() { var d = new Date(); return d.getFullYear() + "-" + p2(d.getMonth() + 1); }
+  function daysIn(ym) { return new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate(); }
+  function dayState(code, day) {
+    var r = recOf(code, day);
+    if (r) return { k: r.res === "有異常" ? "x" : "o", r: r };
+    if (day < ymd(new Date()) && day >= CONFIG.startDate) return { k: "s" };
+    return { k: "" };
+  }
+  function qOf(ym) { return Math.floor((+ym.slice(5) - 1) / 3); }
+  function qRec(code, y, q) { var best = null; QROWS.forEach(function (r) { if (r.code === code.toUpperCase() && +r.d.slice(0, 4) === y && qOf(r.d.slice(0, 7)) === q && (!best || r.d > best.d || (r.d === best.d && r.t > best.t))) best = r; }); return best; }
+  function paintQ(ym) {
+    var y = +ym.slice(0, 4), cq = qOf(curYm()), cy = +curYm().slice(0, 4), h = "";
+    $("qYear").textContent = y;
+    CONFIG.cars.forEach(function (g) {
+      for (var q = 0; q < 4; q++) {
+        var r = qRec(g.code, y, q), qEnd = y + "-" + p2(q * 3 + 3) + "-31", past = (y < cy || (y === cy && q < cq)) && qEnd >= CONFIG.startDate, before = qEnd < CONFIG.startDate, cls = r ? (r.res === "有異常" ? "x" : "ok") : past ? "miss" : "";
+        h += "<div class='" + cls + "'>" + (CONFIG.cars.length > 1 ? esc(g.name) + " " : "") + "第 " + (q + 1) + " 季<b>" + (r ? (r.res === "有異常" ? "✕ 有異常" : "○ 已檢查") : past ? "未檢查" : before ? "—" : "待檢查") + "</b>" + (r ? r.d.slice(5) + " " + esc(r.who) : (q * 3 + 1) + "～" + (q * 3 + 3) + " 月") + "</div>";
+      }
+    });
+    $("qBox").innerHTML = h;
+  }
+  function paintYear() {
+    var ym = $("mon").value; if (!ym) return;
+    var n = daysIn(ym), today = ymd(new Date()), h = "<thead><tr><th style='text-align:left'>車輛</th>";
+    for (var i = 1; i <= n; i++) { var dw = new Date(+ym.slice(0, 4), +ym.slice(5) - 1, i).getDay(); h += "<th" + (dw === 0 || dw === 6 ? " class='we'" : "") + ">" + i + "</th>"; }
+    h += "</tr></thead><tbody>";
+    var bl = [];
+    CONFIG.cars.forEach(function (g) {
+      h += "<tr><td class='nm'>" + esc(g.name) + "</td>";
+      for (var j = 1; j <= n; j++) {
+        var day = ym + "-" + p2(j), st = dayState(g.code, day);
+        h += "<td class='" + st.k + (day === today ? " cur" : "") + "'" + (st.r ? " title='" + esc(st.r.who + " " + st.r.t.slice(11, 16)) + "'" : "") + ">" + (st.k === "o" ? "○" : st.k === "x" ? "✕" : st.k === "s" ? "／" : "") + "</td>";
+        if (st.k === "x") splitNos(st.r.bad).forEach(function (no) { var it = CONFIG.items[no - 1]; bl.push(j + " 日 " + g.name + "：" + no + ". " + (it ? it.name : "") + "（風險 " + (pairOf(st.r.risk, no) || "-") + "）→ " + pairOf(st.r.fix, no) + "（" + st.r.who + "）"); });
+      }
+      h += "</tr>";
+    });
+    paintQ(ym);
+    $("yGrid").className = "y m"; $("yGrid").innerHTML = h + "</tbody>";
+    $("badList").innerHTML = bl.length ? "<div class='bl'><b style='color:var(--bad)'>本月異常 " + bl.length + " 項</b><ul>" + bl.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "";
+  }
+  function signDept() { return CONFIG.cars[0].dept; }
+  function paintSign() {
+    var ym = $("mon").value, dp = signDept(), st = $("signState"), f = $("signForm"), sg = SIGNS[dp + "|" + ym];
+    st.className = ""; f.classList.add("hidden"); $("signMsg").classList.add("hidden");
+    if (sg) { st.className = "sok"; st.textContent = "✔ " + ym + " 已由 " + sg.who + " 於 " + sg.t.slice(0, 16) + " 完成電子簽核"; return; }
+    if (ym >= curYm()) { st.textContent = ym + "：月份結束後才能簽核。"; return; }
+    if (ym < CONFIG.startDate.slice(0, 7)) { st.textContent = ym + " 在系統啟用以前，請以紙本 TB4201 簽核存查。"; return; }
+    if (!canSign(dp)) { st.textContent = ym + "：尚未簽核，請由" + dp + "主管登入後簽核。"; return; }
+    st.textContent = ym + "：尚未簽核。請先下載 PDF 看過再簽核。"; $("sgName").value = ME.name; f.classList.remove("hidden");
+  }
+  $("btnSign").onclick = async function () {
+    var ym = $("mon").value, dp = signDept(), m = $("signMsg"), now = new Date();
+    if (!canSign(dp)) return paintSign();
+    var rec = { "提交時間": ymd(now) + " " + hm(now) + ":" + p2(now.getSeconds()), "日期": ymd(now), "設備代碼": "SIGN-" + ym, "設備": "主管簽核", "部門": dp,
+      "結果": "主管簽核", "異常項目": ym, "改善措施": "電子簽核：" + ME.name + "（工號 " + (ME.empId || "-") + (ME.dept !== dp ? "，" + ME.dept : "") + "）", "不適用項目": "", "檢查人": ME.name };
+    $("btnSign").disabled = true;
+    try { await post(CONFIG.saveApi, rec); SIGNS[dp + "|" + ym] = { who: ME.name, d: rec["日期"], t: rec["提交時間"] }; paintSign(); }
+    catch (e) { m.className = "msg err"; m.textContent = "簽核沒有送出（" + (e.message || e) + "）"; m.classList.remove("hidden"); }
+    $("btnSign").disabled = false;
+  };
+  async function loadRec() {
+    var m = $("recMsg"); m.className = "msg info"; m.textContent = "讀取中…"; m.classList.remove("hidden");
+    if (!CONFIG.readApi) { m.className = "msg warn"; m.textContent = "尚未設定讀取流程網址（CONFIG.readApi）。"; paintYear(); paintSign(); return; }
+    try { loadRows(await post(CONFIG.readApi, {})); m.classList.add("hidden"); }
+    catch (e) { m.className = "msg err"; m.textContent = "讀取失敗：" + (e.message || e); }
+    paintYear(); paintSign();
+  }
+  function initRec() {
+    if (!ME) { $("gateLink").href = CONFIG.portal; show("vGate"); return; }
+    $("mon").value = curYm();
+    if (!isAdmin()) { $("btnRaw").classList.add("hidden"); $("btnQrPage").classList.add("hidden"); }
+    $("mon").onchange = function () { paintYear(); paintSign(); }; $("btnLoad").onclick = loadRec;
+    show("vRec"); loadRec();
+  }
+
+  function splitNos(s) { return String(s || "").split(/[、,，\s]+/).filter(Boolean).map(Number); }
+  function pairOf(s, no) { var out = ""; String(s || "").split(/[；;]/).forEach(function (p) { var m = p.match(/^\s*(\d+)[：:]\s*(.*)$/); if (m && +m[1] === no) out = m[2]; }); return out; }
+  /* 列印預覽：在頁面上開一層（有「返回」鍵），不開新視窗；手機加到主畫面時也回得來 */
+  function printWin() {
+    var buf = "";
+    return { document: { open: function () { buf = ""; }, write: function (s) { buf += s; }, close: function () { showPrint(buf); } } };
+  }
+  function showPrint(html) {
+    html = html.replace(/<script>\s*setTimeout\(function\(\)\{window\.print\(\)\},\d+\)\s*<\\?\/script>/g, "")
+      .replace("</head>", "<style>@media screen{html{zoom:var(--z,1)}body{background:#e5e7eb}}</style></head>");
+    var old = document.getElementById("pvWrap"); if (old) { try { old.close(); } catch (e) {} old.remove(); }
+    /* 用 dialog 開：就算是從另一個彈出視窗裡按的，也會蓋在最上層 */
+    var wrap = document.createElement("dialog"); wrap.id = "pvWrap";
+    wrap.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#374151;display:flex;flex-direction:column";
+    wrap.innerHTML = "<div style='display:flex;gap:8px;align-items:center;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;background:#111827;color:#fff'>" +
+      "<button type='button' id='pvBack' style='min-height:42px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:#fff;color:#111;font:inherit;font-weight:800;padding:0 14px'>← 返回</button>" +
+      "<span style='flex:1'></span>" +
+      "<button type='button' id='pvPrint' style='min-height:42px;border-radius:10px;border:0;background:#2563eb;color:#fff;font:inherit;font-weight:800;padding:0 14px'>列印／存成 PDF</button></div>" +
+      "<div id='pvScroll' style='flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#fff'><iframe id='pvFrame' title='列印預覽' style='display:block;border:0;width:100%;height:100%;background:#fff'></iframe></div>";
+    document.body.appendChild(wrap); document.body.style.overflow = "hidden"; try { wrap.showModal(); } catch (e) { wrap.setAttribute("open", ""); }
+    wrap.addEventListener("cancel", function (e) { e.preventDefault(); document.getElementById("pvBack").click(); });
+    var fr = document.getElementById("pvFrame");
+    fr.onload = function () {
+      try { var d = fr.contentDocument, w = d.documentElement.scrollWidth || 1; d.documentElement.style.setProperty("--z", Math.min(1, (fr.clientWidth - 8) / w)); var z = Math.min(1, (fr.clientWidth - 8) / w); setTimeout(function () { try { var hh = Math.ceil(d.documentElement.scrollHeight * (CSS.supports('zoom','1') ? 1 : z)); if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) fr.style.height = Math.max(hh, document.getElementById('pvScroll').clientHeight) + 'px'; } catch (e) {} }, 300); } catch (e) {}
+    };
+    fr.srcdoc = html;
+    document.getElementById("pvBack").onclick = function () { try { wrap.close(); } catch (e) {} wrap.remove(); document.body.style.overflow = ""; };
+    document.getElementById("pvPrint").onclick = function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { alert("這個瀏覽器不支援列印，請改用電腦。"); } };
+  }
+  $("btnPdf").onclick = function () {
+    var ym = $("mon").value; if (!ym) return;
+    var sg = SIGNS[signDept() + "|" + ym], w = printWin(), n = daysIn(ym), logo = document.querySelector(".plate img").src;
+    var css = "@page{size:A4 landscape;margin:0}*{box-sizing:border-box}body{margin:0;font-family:'標楷體','DFKai-SB','BiauKai',serif;color:#000}" +
+      ".pg{padding:8mm 8mm 6mm;height:210mm;overflow:hidden;page-break-after:always;position:relative}.ph{display:flex;align-items:center;gap:10px}.ph img{height:8mm}" +
+      ".ph b{flex:1;text-align:center;font-size:16pt;font-weight:normal;text-decoration:underline;margin-right:18mm}.pu{font-size:11pt;margin:4px 0}" +
+      ".pt{width:100%;border-collapse:collapse;font-size:9pt;table-layout:fixed}.pt th,.pt td{border:1px solid #000;padding:1px 2px;text-align:center;font-weight:normal;height:6.3mm;overflow:hidden}" +
+      ".pt td.l{text-align:left}.pt td.x{color:#c00000}.pt td.s{color:#555}.pt td.na{font-size:6pt;padding:0}.pt td.sm{font-size:7.5pt;text-align:left;line-height:1.15}.pt td.v{writing-mode:vertical-rl;font-size:7pt;height:16mm;padding:1px 0;letter-spacing:-.5px}" +
+      ".pn{font-size:8.5pt;margin-top:3px;line-height:1.45}.ps{display:flex;align-items:flex-end;justify-content:space-between;margin-top:6px;font-size:11pt}" +
+      ".ps i{display:inline-block;min-width:40mm;border-bottom:1px solid #000;font-style:normal;text-align:center;padding:0 4px}.cd{font-size:9pt}" +
+      "@media screen{body{background:#eee}.pg{background:#fff;width:297mm;margin:10px auto;box-shadow:0 2px 8px rgba(0,0,0,.2)}}";
+    var body = CONFIG.cars.map(function (g) {
+      var sts = [];
+      for (var i = 1; i <= n; i++) sts.push(dayState(g.code, ym + "-" + p2(i)));
+      var h = "<section class='pg'><div class='ph'><img src='" + logo + "'><b>" + esc(CONFIG.formName) + "</b></div>" +
+        "<div class='pu'>部門：" + esc(g.dept) + "　　車牌號碼：" + esc(g.name) + "　　檢查年月：" + ym.slice(0, 4) + " 年 " + (+ym.slice(5)) + " 月</div>" +
+        "<table class='pt'><colgroup><col style='width:7mm'><col style='width:40mm'><col style='width:20mm'>";
+      for (var c = 0; c < n; c++) h += "<col>";
+      h += "<col style='width:24mm'><col style='width:34mm'><col style='width:18mm'></colgroup><thead><tr><th rowspan='2'>項次</th><th rowspan='2'>檢查部份(項目)</th><th rowspan='2'>檢查方法</th><th colspan='" + n + "'>檢查結果（包括發現危害、分析危害因素）</th>" +
+        "<th rowspan='2' style='font-size:7.5pt'>評估危害風險<br>(嚴重性及可能性分析)</th><th rowspan='2' style='font-size:7.5pt'>依檢查及風險評估結果<br>採取改善措施</th><th rowspan='2' style='font-size:7.5pt'>定期性檢討<br>改善措施合宜性</th></tr><tr>";
+      for (var d = 1; d <= n; d++) h += "<th>" + d + "</th>";
+      h += "</tr></thead><tbody>";
+      CONFIG.items.forEach(function (it) {
+        var rk = [], fx = [];
+        h += "<tr><td>" + it.no + "</td><td class='l'>" + esc(it.name) + "</td><td style='font-size:8pt'>" + esc(it.how) + "</td>";
+        sts.forEach(function (st, k) {
+          if (!st.r) { h += "<td class='s'>" + (st.k === "s" ? "／" : "") + "</td>"; return; }
+          var bad = splitNos(st.r.bad).indexOf(it.no) >= 0, na = splitNos(st.r.na).indexOf(it.no) >= 0;
+          if (bad) { rk.push((k + 1) + "日 " + (pairOf(st.r.risk, it.no) === "-" ? "－" : pairOf(st.r.risk, it.no) === "?" ? "？" : pairOf(st.r.risk, it.no))); fx.push((k + 1) + "日 " + pairOf(st.r.fix, it.no)); }
+          h += "<td class='" + (bad ? "x" : na ? "na" : "") + "'>" + (bad ? "×" : na ? "NA" : "○") + "</td>";
+        });
+        h += "<td class='sm'>" + esc(rk.join("；")) + "</td><td class='sm'>" + esc(fx.join("；")) + "</td><td></td></tr>";
+      });
+      h += "<tr><td colspan='3'>檢點人簽名</td>";
+      sts.forEach(function (st) { h += "<td class='v'>" + (st.r ? esc(st.r.who) : st.k === "s" ? "／" : "") + "</td>"; });
+      h += "<td colspan='3'></td></tr></tbody></table>" +
+        "<div class='pn'>注意事項：1.檢查結果應詳實紀錄；依職業安全衛生管理辦法第50條每日作業前實施檢點(第11項含各種儀器、第13項含控制裝置、第15項含連結裝置)。" +
+        "2.正常：○、異常：×、不適用：NA(檢查發現危害/異常時，即進行風險評估)；未使用之日期劃斜線。3.評估危害風險（Ｖ為嚴重性危害，？為可能性危害，－為無危害）。</div>" +
+        "<div class='ps'><div>單位主管簽核：<i>" + (sg ? esc(sg.who) + "（電子簽核）" : "") + "</i>　日期：<i style='min-width:28mm'>" + (sg ? sg.d : "") + "</i></div><div class='cd'>" + esc(CONFIG.formCode) + "</div></div></section>";
+      return h;
+    }).join("");
+    w.document.write("<!DOCTYPE html><html lang='zh-Hant'><head><meta charset='UTF-8'><title>" + esc(CONFIG.formCode + "_" + CONFIG.formName + "_" + ym) + "</title><style>" + css + "</style></head><body>" + body + "<script>setTimeout(function(){window.print()},400)<\/script></body></html>");
+    w.document.close();
+  };
+  $("btnQPdf").onclick = function () {
+    var ym = $("mon").value; if (!ym) return;
+    var y = +ym.slice(0, 4), q = qOf(ym), logo = document.querySelector(".plate img").src, w = printWin();
+    var css = "@page{size:A4 portrait;margin:0}*{box-sizing:border-box}body{margin:0;font-family:'標楷體','DFKai-SB','BiauKai',serif;color:#000}" +
+      ".pg{padding:12mm 12mm 10mm;height:297mm;overflow:hidden;page-break-after:always}.ph{display:flex;align-items:center;gap:10px}.ph img{height:9mm}" +
+      ".ph b{flex:1;text-align:center;font-size:15pt;font-weight:normal;text-decoration:underline;white-space:nowrap;margin-right:6mm}.pu{font-size:11pt;margin:8px 0 6px;line-height:1.7}" +
+      ".pt{width:100%;border-collapse:collapse;font-size:10.5pt;table-layout:fixed}.pt th,.pt td{border:1px solid #000;padding:3px 4px;text-align:center;font-weight:normal;height:13mm}" +
+      ".pt th{height:16mm;font-size:9.5pt}.pt td.l{text-align:left}.pt td.x{color:#c00000}.pn{font-size:9.5pt;margin-top:6px;line-height:1.6}" +
+      ".ps{display:flex;align-items:flex-end;justify-content:space-between;margin-top:14px;font-size:11pt}.ps i{display:inline-block;min-width:40mm;border-bottom:1px solid #000;font-style:normal;text-align:center;padding:0 4px}.cd{font-size:9pt}" +
+      "@media screen{body{background:#eee}.pg{background:#fff;width:210mm;margin:10px auto;box-shadow:0 2px 8px rgba(0,0,0,.2)}}";
+    var body = CONFIG.cars.map(function (g) {
+      var r = qRec(g.code, y, q), d = r ? r.d.split("-") : null, sg = r ? SIGNS[g.dept + "|" + r.d.slice(0, 7)] : null;
+      var h = "<section class='pg'><div class='ph'><img src='" + logo + "'><b>" + esc(CONFIG.qFormName) + "</b></div>" +
+        "<div class='pu'>部門：" + esc(g.dept) + "　　車牌號碼：" + esc(g.name) + "　　檢查日期：" + (d ? d[0] + " 年 " + (+d[1]) + " 月 " + (+d[2]) + " 日" : y + " 年　　月　　日") +
+        "　　實施檢查者：" + (r ? esc(r.who) : "＿＿＿＿＿＿") + "</div>" +
+        "<table class='pt'><colgroup><col style='width:9mm'><col><col style='width:22mm'><col style='width:26mm'><col style='width:24mm'><col style='width:34mm'><col style='width:22mm'></colgroup>" +
+        "<thead><tr><th>項次</th><th>檢查部份（項目）</th><th>檢查方法</th><th>檢查結果<br>(包括發現危害、<br>分析危害因素)</th><th>評估危害風險<br>(嚴重性及<br>可能性分析)</th><th>依檢查及風險評估結果採取改善措施</th><th>定期性檢討改善措施合宜性之情形</th></tr></thead><tbody>";
+      CONFIG.qitems.forEach(function (it) {
+        var bad = r && splitNos(r.bad).indexOf(it.no) >= 0, na = r && splitNos(r.na).indexOf(it.no) >= 0, rk = bad ? pairOf(r.risk, it.no) : "";
+        h += "<tr><td>" + it.no + "</td><td class='l'>" + esc(it.name) + "</td><td>" + esc(it.how) + "</td><td class='" + (bad ? "x" : "") + "'>" + (r ? (bad ? "×" : na ? "NA" : "○") : "") + "</td>" +
+          "<td>" + (rk === "-" ? "－" : rk === "?" ? "？" : esc(rk)) + "</td><td class='l'>" + (bad ? esc(pairOf(r.fix, it.no)) : "") + "</td><td></td></tr>";
+      });
+      h += "</tbody></table><div class='pn'>注意事項：1.檢查結果應詳實紀錄。本紀錄依QP42規定保存。2.正常：○、異常：×、不適用：NA（檢查發現危害(異常)時，即進行風險評估）。" +
+        "3.評估危害風險（Ｖ為嚴重性危害，？為可能性危害，－為無危害）。4.依職業安全衛生管理辦法規定，每三個月就車輛各項安全性能定期實施檢查一次。" + (r ? "" : "<b style='color:#c00000;font-weight:normal'>　本季尚無定期檢查紀錄。</b>") + "</div>" +
+        "<div class='ps'><div>單位主管簽核：<i>" + (sg ? esc(sg.who) + "（電子簽核）" : "") + "</i>　日期：<i style='min-width:28mm'>" + (sg ? sg.d : "") + "</i></div><div class='cd'>" + esc(CONFIG.qFormCode) + "</div></div></section>";
+      return h;
+    }).join("");
+    w.document.write("<!DOCTYPE html><html lang='zh-Hant'><head><meta charset='UTF-8'><title>" + esc(CONFIG.qFormCode + "_" + CONFIG.qFormName + "_" + y + "Q" + (q + 1)) + "</title><style>" + css + "</style></head><body>" + body + "<script>setTimeout(function(){window.print()},400)<\/script></body></html>");
+    w.document.close();
+  };
+  /* 明細 Excel（純資料，給管理部門） */
+  function loadXlsx() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    return new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"; s.onload = function () { ok(window.XLSX); }; s.onerror = no; document.head.appendChild(s); });
+  }
+  $("btnRaw").onclick = async function () {
+    var X = await loadXlsx(), heads = ["提交時間", "日期", "設備代碼", "設備", "部門", "結果", "異常項目", "風險評估", "改善措施", "不適用項目", "檢查人", "工號"];
+    var ym = $("mon").value, L = ROWS.concat(QROWS).filter(function (r) { return r.d.slice(0, 7) === ym; }).sort(function (a, b) { return a.t < b.t ? -1 : 1; });
+    var aoa = [heads].concat(L.map(function (r) { return heads.map(function (h) { return pick(r.raw, h); }); }));
+    var wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(aoa), "公務車點檢明細"); X.writeFile(wb, "公務車點檢明細_" + ym + ".xlsx");
+  };
+
+  /* ---------- QR Code（貼在車上） ---------- */
+  function initQr() {
+    if (!isAdmin()) { $("gateLink").href = CONFIG.portal; show("vGate"); return; }
+    show("vQr");
+    var go = function () {
+      if (!window.qrcode) return setTimeout(go, 200);
+      var box = $("qrs"); box.textContent = "";
+      CONFIG.cars.forEach(function (g) {
+        var q = window.qrcode(0, "M"); q.addData(CONFIG.pageUrl + "?car=" + encodeURIComponent(g.code)); q.make();
+        var d = document.createElement("div"); d.className = "qr";
+        d.innerHTML = "<h3>🚗 公務車 開車前點檢</h3><b>" + esc(g.name) + "</b><div class='im'>" + q.createImgTag(6, 8) + "</div><div class='d'>開車前掃描逐項檢點｜每三個月定期檢查也掃這張</div>";
+        box.appendChild(d);
+      });
+    };
+    go();
+  }
+
+  var Q = new URLSearchParams(location.search), code = Q.get("car"), view = Q.get("view");
+  if (code) initScan(code); else if (view === "qr") initQr(); else initRec();
+})();
+</script>
+</body>
+</html>
