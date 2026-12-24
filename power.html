@@ -863,7 +863,7 @@ const CONFIG = {
     aoa[2][nc - 1] = ym.slice(0, 4) + " 年 " + (+ym.slice(5, 7)) + " 月份";
     M.rows.forEach(function (r) { aoa.push([r.date].concat(r.cells, [r.who, r.time, r.note])); });
     NOTES.forEach(function (t) { aoa.push([t]); });
-    var sg = []; var SG = signOf(a.dept, ym); sg[5] = "單位主管簽核：" + (SG ? SG.who + "（電子簽核）" : ""); sg[9] = "日期：" + (SG ? SG.d : ""); sg[nc - 1] = CONFIG.formCode; aoa.push([]); aoa.push(sg);
+    var sg = []; var SG = signOf(a.dept, ym); sg[5] = "簽核：" + (SG ? SG.who + "（電子簽核）" : ""); sg[9] = "日期：" + (SG ? SG.d : ""); sg[nc - 1] = CONFIG.formCode; aoa.push([]); aoa.push(sg);
     var ws = X.utils.aoa_to_sheet(aoa), R = aoa.length;
     ws["!merges"] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: nc - 1 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: nc - 1 } }, { s: { r: 2, c: 0 }, e: { r: 2, c: 6 } }];
     for (var n = 35; n < 35 + NOTES.length; n++) ws["!merges"].push({ s: { r: n, c: 0 }, e: { r: n, c: nc - 1 } });
@@ -897,7 +897,7 @@ const CONFIG = {
       });
       h += "</tbody></table><div class='pn'>" + NOTES.map(esc).join("<br>") + "</div>";
       h += "<div class='ps'>" +
-           "<div class='sg'><span>單位主管簽核：</span><i>" + (S ? esc(S.who) + "（電子簽核）" : "") + "</i><span>日期：</span><i class='s'>" + (S ? S.d : "") + "</i></div><div class='cd'>" + esc(CONFIG.formCode) + "</div></div></section>";
+           "<div class='sg'><span>簽核：</span><i>" + (S ? esc(S.who) + "（電子簽核）" : "") + "</i><span>日期：</span><i class='s'>" + (S ? S.d : "") + "</i></div><div class='cd'>" + esc(CONFIG.formCode) + "</div></div></section>";
     });
     return h;
   }

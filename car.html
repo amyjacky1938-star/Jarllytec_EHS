@@ -227,6 +227,7 @@ const CONFIG = {
         <div><label class="f" for="mon">月份</label><input type="month" id="mon"></div>
         <button type="button" class="pri" id="btnLoad" style="flex:none">重新整理</button>
       </div>
+      <div style="margin-top:16px"><b>開車前每日點檢（<span id="dTitle"></span>）</b></div>
       <div class="tw"><table class="y" id="yGrid"></table></div>
       <p class="note">○ 正常　✕ 有異常　／ 當天未使用。同一天點了好幾次，以最後一次為準。</p>
       <div id="badList"></div>
@@ -443,7 +444,7 @@ const CONFIG = {
       }
       h += "</tr>";
     });
-    paintQ(ym);
+    paintQ(ym); $("dTitle").textContent = ym.slice(0, 4) + " 年 " + (+ym.slice(5)) + " 月";
     $("yGrid").className = "y m"; $("yGrid").innerHTML = h + "</tbody>";
     $("badList").innerHTML = bl.length ? "<div class='bl'><b style='color:var(--bad)'>本月異常 " + bl.length + " 項</b><ul>" + bl.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>" : "";
   }
@@ -549,7 +550,7 @@ const CONFIG = {
       h += "<td colspan='3'></td></tr></tbody></table>" +
         "<div class='pn'>注意事項：1.檢查結果應詳實紀錄；依職業安全衛生管理辦法第50條每日作業前實施檢點(第11項含各種儀器、第13項含控制裝置、第15項含連結裝置)。" +
         "2.正常：○、異常：×、不適用：NA(檢查發現危害/異常時，即進行風險評估)；未使用之日期劃斜線。3.評估危害風險（Ｖ為嚴重性危害，？為可能性危害，－為無危害）。</div>" +
-        "<div class='ps'><div>單位主管簽核：<i>" + (sg ? esc(sg.who) + "（電子簽核）" : "") + "</i>　日期：<i style='min-width:28mm'>" + (sg ? sg.d : "") + "</i></div><div class='cd'>" + esc(CONFIG.formCode) + "</div></div></section>";
+        "<div class='ps'><div>簽核：<i>" + (sg ? esc(sg.who) + "（電子簽核）" : "") + "</i>　日期：<i style='min-width:28mm'>" + (sg ? sg.d : "") + "</i></div><div class='cd'>" + esc(CONFIG.formCode) + "</div></div></section>";
       return h;
     }).join("");
     w.document.write("<!DOCTYPE html><html lang='zh-Hant'><head><meta charset='UTF-8'><title>" + esc(CONFIG.formCode + "_" + CONFIG.formName + "_" + ym) + "</title><style>" + css + "</style></head><body>" + body + "<script>setTimeout(function(){window.print()},400)<\/script></body></html>");
@@ -579,7 +580,7 @@ const CONFIG = {
       });
       h += "</tbody></table><div class='pn'>注意事項：1.檢查結果應詳實紀錄。本紀錄依QP42規定保存。2.正常：○、異常：×、不適用：NA（檢查發現危害(異常)時，即進行風險評估）。" +
         "3.評估危害風險（Ｖ為嚴重性危害，？為可能性危害，－為無危害）。4.依職業安全衛生管理辦法規定，每三個月就車輛各項安全性能定期實施檢查一次。" + (r ? "" : "<b style='color:#c00000;font-weight:normal'>　本季尚無定期檢查紀錄。</b>") + "</div>" +
-        "<div class='ps'><div>單位主管簽核：<i>" + (sg ? esc(sg.who) + "（電子簽核）" : "") + "</i>　日期：<i style='min-width:28mm'>" + (sg ? sg.d : "") + "</i></div><div class='cd'>" + esc(CONFIG.qFormCode) + "</div></div></section>";
+        "<div class='ps'><div>簽核：<i>" + (sg ? esc(sg.who) + "（電子簽核）" : "") + "</i>　日期：<i style='min-width:28mm'>" + (sg ? sg.d : "") + "</i></div><div class='cd'>" + esc(CONFIG.qFormCode) + "</div></div></section>";
       return h;
     }).join("");
     w.document.write("<!DOCTYPE html><html lang='zh-Hant'><head><meta charset='UTF-8'><title>" + esc(CONFIG.qFormCode + "_" + CONFIG.qFormName + "_" + y + "Q" + (q + 1)) + "</title><style>" + css + "</style></head><body>" + body + "<script>setTimeout(function(){window.print()},400)<\/script></body></html>");

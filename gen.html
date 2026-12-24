@@ -465,7 +465,7 @@ const CONFIG = {
         (x ? esc(x.mark) + (x.meas ? "<br><small>" + esc(x.meas) + "</small>" : "") : (r ? "" : "")) + "</td><td class='l'>" + (x ? esc(x.fix) : "") + "</td></tr>";
     });
     h += "</tbody></table><div class='pn'>注意事項：1.檢查結果應詳實紀錄。2.✔＝正常，✕＝異常(改善措施見右欄)，—＝不適用。" + (r ? "" : "<b style='color:#c00000'>　本月無檢查紀錄。</b>") + "</div>" +
-      "<div class='ps'><div class='sg'><span>主管：</span><i>" + (sg ? esc(sg.who) + "（電子簽核）" : "") + "</i><span>日期：</span><i class='s'>" + (sg ? sg.d : "") + "</i>" +
+      "<div class='ps'><div class='sg'><span>簽核：</span><i>" + (sg ? esc(sg.who) + "（電子簽核）" : "") + "</i><span>日期：</span><i class='s'>" + (sg ? sg.d : "") + "</i>" +
       "<span>檢查人員：</span><i>" + (r ? esc(r.who) : "") + "</i></div><div class='cd'>" + esc(CONFIG.formCode) + "</div></div></section>";
     return h;
   }
