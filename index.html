@@ -20,7 +20,8 @@
       fire:   "https://amyjacky1938-star.github.io/fire-check/",
       water:  "https://amyjacky1938-star.github.io/water-check/",
       power:  "https://amyjacky1938-star.github.io/Jarllytec_EHS/power.html",
-      gen:    "https://amyjacky1938-star.github.io/Jarllytec_EHS/gen.html",     // 發電機點檢（ETB4305）   // 水電點檢（TB3903）：放在平台資料夾裡，從主畫面開才不會跳出網址列
+      gen:    "https://amyjacky1938-star.github.io/Jarllytec_EHS/gen.html",
+      car:    "https://amyjacky1938-star.github.io/Jarllytec_EHS/car.html",     // 公務車點檢（ETB4201）     // 發電機點檢（ETB4305）   // 水電點檢（TB3903）：放在平台資料夾裡，從主畫面開才不會跳出網址列
       health: "https://claude.ai/artifact/X3Dc41ccjH2VcHfgcF5q2Q",
       paper:  "https://claude.ai/artifact/B5tcRNnaer7bEhuSWWqA6o",   // 管理部：影印紙統計系統
       mail:   "https://claude.ai/artifact/MsV4qyhg33SXRRcZ6c3Ddw",   // 管理部：掛號信簽收簿
@@ -126,7 +127,7 @@
   h3.cat::before { content: ""; width: 4px; height: 15px; border-radius: 2px; background: var(--brand); }
   .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .duo .grid { grid-template-columns: minmax(0, 1fr); }
-  @media (min-width: 760px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .grid.g3 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .duo .grid { grid-template-columns: minmax(0, 1fr); } }
+  @media (min-width: 760px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .grid.g3 { grid-template-columns: repeat(5, minmax(0, 1fr)); } .duo .grid { grid-template-columns: minmax(0, 1fr); } }
   a.tile, div.tile {
     display: flex; flex-direction: column; gap: 10px; text-decoration: none; color: var(--ink);
     background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px 16px; min-height: 150px;
@@ -140,6 +141,7 @@
   .tile.water .ic { background: var(--water-soft); color: var(--water); }
   .tile.power .ic { background: #fef6dc; color: #a16207; }
   .tile.gen .ic { background: #ede9fe; color: #6d28d9; }
+  .tile.car .ic { background: #e0f2f7; color: #0e7490; }
   .tile.ehs .ic { background: var(--ehs-soft); color: var(--ehs); }
   .tile.items { grid-column: 1 / -1; min-height: 0; flex-direction: row; align-items: center; gap: 14px; }
   .tile.items .ic { background: #e6eef6; color: #2f4f73; flex-shrink: 0; }
@@ -159,8 +161,8 @@
     .grid, .grid.g3 { grid-template-columns: minmax(0, 1fr); gap: 10px; }
     h3.cat { margin-top: 18px; }
     a.tile, div.tile { min-height: 0; padding: 14px; border-radius: 16px; }
-    .tile.fire, .tile.water, .tile.power, .tile.gen, .tile.ehs, .tile.rec, .tile.patrol { display: grid; grid-template-columns: 46px minmax(0, 1fr); column-gap: 14px; row-gap: 2px; align-items: center; }
-    .tile.fire .ic, .tile.water .ic, .tile.power .ic, .tile.gen .ic, .tile.ehs .ic, .tile.rec .ic, .tile.patrol .ic { grid-row: 1 / span 3; grid-column: 1; }
+    .tile.fire, .tile.water, .tile.power, .tile.gen, .tile.car, .tile.ehs, .tile.rec, .tile.patrol { display: grid; grid-template-columns: 46px minmax(0, 1fr); column-gap: 14px; row-gap: 2px; align-items: center; }
+    .tile.fire .ic, .tile.water .ic, .tile.power .ic, .tile.gen .ic, .tile.car .ic, .tile.ehs .ic, .tile.rec .ic, .tile.patrol .ic { grid-row: 1 / span 3; grid-column: 1; }
     .tile > b, .tile > small, .tile > .onsite { grid-column: 2; }
     .tile > .onsite { justify-self: start; margin-top: 4px; }
     .tile b { font-size: 16px; }
@@ -543,13 +545,19 @@
         <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
         <b data-t="power">水電點檢</b>
         <small data-t="powerSub">下班前水電關閉、ETB3903 月報匯出</small>
-        <span class="onsite"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-t="powerTag">現場掃碼｜點此看紀錄</span></span>
+        <span class="onsite"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-t="powerTag">掃碼｜看紀錄</span></span>
       </a>
       <a class="tile gen" id="tGen" href="#">
         <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 18v2M17 18v2M12 9.5 10 13h4l-2 3.5"/></svg></span>
         <b data-t="gen">發電機點檢</b>
         <small data-t="genSub">每月 23 項檢查、量測值記錄</small>
-        <span class="onsite"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-t="genTag">現場掃碼｜點此看紀錄</span></span>
+        <span class="onsite"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-t="genTag">掃碼｜看紀錄</span></span>
+      </a>
+      <a class="tile car" id="tCar" href="#">
+        <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><path d="M5 12h14"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg></span>
+        <b data-t="car">公務車點檢</b>
+        <small data-t="carSub">開車前 17 項檢點、ETB4201 月報</small>
+        <span class="onsite"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-t="carTag">掃碼｜看紀錄</span></span>
       </a>
     </div>
     <div class="duo">
@@ -2231,7 +2239,7 @@ function loadOneDriveImage(imgElementId, fileName) {
       switch: "切換使用者", fire: "消防點檢", fireSub: "滅火器、消防栓、緩降機", onsite: "僅限現場掃碼",
       dlgT: "請到現場掃描 QR Code", dlgP: "點檢必須在設備現場進行：用手機相機掃描設備上的 QR Code，就會直接開啟該設備的點檢畫面。",
       dlgS: "要查看點檢進度、歷史紀錄或點檢項目，請使用「點檢紀錄與項目」。", dlgGo: "查看點檢紀錄與項目", dlgOk: "知道了",
-      water: "飲水機點檢", waterSub: "月點檢、水質報告", power: "水電點檢", powerSub: "下班前水電關閉、ETB3903 月報匯出", powerTag: "現場掃碼｜點此看紀錄", gen: "發電機點檢", genSub: "每月 23 項檢查、量測值記錄", genTag: "現場掃碼｜點此看紀錄", ehs: "EHS 缺失通報", ehsSub: "通報、改善追蹤、審核",
+      water: "飲水機點檢", waterSub: "月點檢、水質報告", power: "水電點檢", powerSub: "下班前水電關閉、ETB3903 月報匯出", powerTag: "掃碼｜看紀錄", gen: "發電機點檢", genSub: "每月 23 項檢查、量測值記錄", genTag: "掃碼｜看紀錄", car: "公務車點檢", carSub: "開車前 17 項檢點、ETB4201 月報", carTag: "掃碼｜看紀錄", ehs: "EHS 缺失通報", ehsSub: "通報、改善追蹤、審核",
       ehsOff: "尚未設定網址", health: "健康檢查資料中心", rec: "點檢紀錄與項目", recSub: "本月進度、歷史紀錄、點檢項目一覽", items: "點檢項目一覽", itemsSub: "消防、飲水機各設備要檢查哪些項目，可匯出給稽核",
       healthSub: "員工健檢判讀、異常追蹤與年度統計。含個人健康資料，僅限職安衛人員使用。", lockTag: "勞安室專用｜需另外登入",
       paper: "管理部｜影印紙統計系統", paperSub: "各部門影印／列印張數、費用分攤、月報與同期比較。", paperTag: "管理部專用｜需另外登入",
@@ -2240,7 +2248,7 @@ function loadOneDriveImage(imgElementId, fileName) {
       needName: "請填寫姓名", hi: "你好，"
     },
     th: {
-      title: "แพลตฟอร์มบริหาร EHS อัจฉริยะ", power: "ตรวจน้ำไฟ", powerSub: "ตรวจปิดน้ำไฟก่อนเลิกงาน", powerTag: "สแกนที่หน้างาน｜ดูประวัติ", gen: "ตรวจเครื่องปั่นไฟ", genSub: "ตรวจประจำเดือน", genTag: "สแกนที่หน้างาน｜ดูประวัติ", signTitle: "กรุณากรอกข้อมูลของคุณ", signSub: "ระบบจะใส่ชื่อของคุณให้อัตโนมัติเมื่อเข้าแต่ละระบบ",
+      title: "แพลตฟอร์มบริหาร EHS อัจฉริยะ", power: "ตรวจน้ำไฟ", powerSub: "ตรวจปิดน้ำไฟก่อนเลิกงาน", powerTag: "สแกนที่หน้างาน｜ดูประวัติ", gen: "ตรวจเครื่องปั่นไฟ", genSub: "ตรวจประจำเดือน", genTag: "สแกนที่หน้างาน｜ดูประวัติ", car: "ตรวจรถบริษัท", carSub: "ตรวจก่อนขับ 17 รายการ", carTag: "สแกนในรถ｜ดูประวัติ", signTitle: "กรุณากรอกข้อมูลของคุณ", signSub: "ระบบจะใส่ชื่อของคุณให้อัตโนมัติเมื่อเข้าแต่ละระบบ",
       name: "ชื่อ", namePh: "ชื่อของคุณ", dept: "แผนก", remember: "จดจำฉันวันนี้ (เฉพาะโทรศัพท์ส่วนตัว)", enter: "เข้าสู่ระบบ",
       catOnsite: "ตรวจหน้างาน", catReport: "แจ้งปัญหาและปรับปรุง", catRec: "ดูบันทึก", catAdmin: "สำหรับผู้ดูแล",
       empId: "รหัสพนักงาน", pin: "PIN (ตัวเลข 4 หลัก)", pinTitle: "เข้าสู่ระบบด้วยรหัสพนักงาน", pinSub: "ใส่รหัสพนักงานและ PIN 4 หลัก ครั้งแรกให้ใส่ 0000 แล้วระบบจะให้ตั้ง PIN ใหม่",
@@ -2296,6 +2304,8 @@ function loadOneDriveImage(imgElementId, fileName) {
     $("tPower").classList.toggle("hidden", !CONFIG.links.power);
     if (CONFIG.links.gen) $("tGen").href = CONFIG.links.gen;
     $("tGen").classList.toggle("hidden", !CONFIG.links.gen);
+    if (CONFIG.links.car) $("tCar").href = CONFIG.links.car;
+    $("tCar").classList.toggle("hidden", !CONFIG.links.car);
     $("tHealth").href = CONFIG.links.health;
     if (CONFIG.links.paper) $("tPaper").href = CONFIG.links.paper;
     if (CONFIG.links.mail) $("tMail").href = CONFIG.links.mail;
