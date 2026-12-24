@@ -24,13 +24,13 @@
       health: "https://claude.ai/artifact/X3Dc41ccjH2VcHfgcF5q2Q",
       paper:  "https://claude.ai/artifact/B5tcRNnaer7bEhuSWWqA6o",   // 管理部：影印紙統計系統
       mail:   "https://claude.ai/artifact/MsV4qyhg33SXRRcZ6c3Ddw",   // 管理部：掛號信簽收簿
-      patrol: "https://claude.ai/artifact/Wehe4kdcKi7yH774cPmm5R"    // 勞安室：廠區衛生巡查紀錄表
+      patrol: "https://amyjacky1938-star.github.io/Jarllytec_EHS/patrol.html"    // 廠區衛生巡查（巡查限勞安室／管理部／集團管理處；缺失回覆所有部門）
     },
     /* 工號＋PIN 登入：貼上「平台登入」Power Automate 流程的 HTTP 網址。留空 "" ＝維持原本填姓名的方式 */
     loginApi: "https://default5e08b912309f4900b9e179fae11d8e.2a.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/25/workflows/03898661c5334118bf8b5c972e3416ad/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=5cnVxK5XWdAqCKBdxv2lG9dDxbQRA7HHXPnZdAA0mIU",
     /* false＝試用中：只有網址加 ?pintest 才用工號登入，其他人照舊；測試沒問題再改成 true 正式啟用 */
     loginLive: true,
-    patrolDepts: ["勞安室", "管理部", "集團管理處"],   // 哪些部門看得到「廠區衛生巡查紀錄表」；留空 [] 代表所有人都看得到
+    patrolDepts: [],   // 哪些部門看得到「廠區衛生巡查」；留空 [] 代表所有人都看得到（各部門要回覆自己的缺失改善）
     adminDepts: ["管理部", "勞安室", "集團管理處"],   // 哪些部門登入後看得到「管理部專區」
     healthDepts: ["勞安室"],                          // 哪些部門登入後看得到「健康檢查資料中心」
     depts: ["勞安室","管理部","製造一部","製造二部","製造三部","光纖部","研發一部","研發二部","研發三部","研發四部",
@@ -526,7 +526,7 @@
       <a class="tile gen" id="tGen" href="#">
         <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="11" rx="2"/><path d="M7 18v2M17 18v2M12 9.5 10 13h4l-2 3.5"/></svg></span>
         <b data-t="gen">發電機點檢</b>
-        <small data-t="genSub">每月 24 項檢查、量測值記錄</small>
+        <small data-t="genSub">每月 23 項檢查、量測值記錄</small>
         <span class="onsite"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-t="genTag">現場掃碼｜點此看紀錄</span></span>
       </a>
     </div>
@@ -538,6 +538,14 @@
         <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3L12 3z"/><path d="M12 10v4M12 17h.01"/></svg></span>
         <b data-t="ehs">EHS 缺失通報</b>
         <small id="ehsSub" data-t="ehsSub">通報、改善追蹤、審核</small>
+      </a>
+      <a class="tile patrol hidden" id="tPatrol" href="#">
+        <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11l2 2 4-4"/><path d="M9 17h6"/></svg></span>
+        <span class="txt">
+          <b data-t="patrol">廠區衛生巡查</b>
+          <small data-t="patrolSub">J1／J2／J3 安全衛生暨 7S 巡查、主管簽核、缺失改善追蹤與報表匯出。</small>
+          <span class="lock"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-t="patrolTag">巡查｜缺失改善回覆</span></span>
+        </span>
       </a>
         </div>
       </div>
@@ -555,14 +563,6 @@
     <div id="catAdmin">
     <h3 class="cat" data-t="catAdmin">管理專區</h3>
     <div class="grid">
-      <a class="tile patrol hidden" id="tPatrol" href="#" target="_blank" rel="noopener">
-        <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11l2 2 4-4"/><path d="M9 17h6"/></svg></span>
-        <span class="txt">
-          <b data-t="patrol">廠區衛生巡查紀錄表</b>
-          <small data-t="patrolSub">J1／J2／J3 安全衛生暨 7S 巡查、主管簽核、缺失改善追蹤與報表匯出。</small>
-          <span class="lock"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-t="patrolTag">需另外登入</span></span>
-        </span>
-      </a>
       <a class="tile health hidden" id="tHealth" href="#" target="_blank" rel="noopener">
         <span class="ic" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></span>
         <span class="txt">
@@ -2212,12 +2212,12 @@ function loadOneDriveImage(imgElementId, fileName) {
       switch: "切換使用者", fire: "消防點檢", fireSub: "滅火器、消防栓、緩降機", onsite: "僅限現場掃碼",
       dlgT: "請到現場掃描 QR Code", dlgP: "點檢必須在設備現場進行：用手機相機掃描設備上的 QR Code，就會直接開啟該設備的點檢畫面。",
       dlgS: "要查看點檢進度、歷史紀錄或點檢項目，請使用「點檢紀錄與項目」。", dlgGo: "查看點檢紀錄與項目", dlgOk: "知道了",
-      water: "飲水機點檢", waterSub: "月點檢、水質報告", power: "水電點檢", powerSub: "下班前水電關閉、ETB3903 月報匯出", powerTag: "現場掃碼｜點此看紀錄", gen: "發電機點檢", genSub: "每月 24 項檢查、量測值記錄", genTag: "現場掃碼｜點此看紀錄", ehs: "EHS 缺失通報", ehsSub: "通報、改善追蹤、審核",
+      water: "飲水機點檢", waterSub: "月點檢、水質報告", power: "水電點檢", powerSub: "下班前水電關閉、ETB3903 月報匯出", powerTag: "現場掃碼｜點此看紀錄", gen: "發電機點檢", genSub: "每月 23 項檢查、量測值記錄", genTag: "現場掃碼｜點此看紀錄", ehs: "EHS 缺失通報", ehsSub: "通報、改善追蹤、審核",
       ehsOff: "尚未設定網址", health: "健康檢查資料中心", rec: "點檢紀錄與項目", recSub: "本月進度、歷史紀錄、點檢項目一覽", items: "點檢項目一覽", itemsSub: "消防、飲水機各設備要檢查哪些項目，可匯出給稽核",
       healthSub: "員工健檢判讀、異常追蹤與年度統計。含個人健康資料，僅限職安衛人員使用。", lockTag: "勞安室專用｜需另外登入",
       paper: "管理部｜影印紙統計系統", paperSub: "各部門影印／列印張數、費用分攤、月報與同期比較。", paperTag: "管理部專用｜需另外登入",
       mail: "管理部｜掛號信簽收簿", mailSub: "掛號信登記、同事到管理部領取時手寫簽收、各部門統計與簽收單匯出。",
-      patrol: "廠區衛生巡查紀錄表", patrolSub: "J1／J2／J3 安全衛生暨 7S 巡查、主管簽核、缺失改善追蹤與報表匯出。", patrolTag: "需另外登入",
+      patrol: "廠區衛生巡查", patrolSub: "J1／J2／J3 安全衛生暨 7S 巡查、主管簽核、缺失改善追蹤與報表匯出。", patrolTag: "巡查｜缺失改善回覆",
       needName: "請填寫姓名", hi: "你好，"
     },
     th: {
@@ -2241,7 +2241,7 @@ function loadOneDriveImage(imgElementId, fileName) {
       healthSub: "ข้อมูลสุขภาพพนักงาน เฉพาะเจ้าหน้าที่ความปลอดภัย", lockTag: "เฉพาะฝ่ายความปลอดภัย｜เข้าสู่ระบบแยก",
       paper: "ฝ่ายบริหาร｜สถิติกระดาษถ่ายเอกสาร", paperSub: "จำนวนการถ่ายเอกสาร/พิมพ์ของแต่ละแผนก ค่าใช้จ่าย และรายงานรายเดือน", paperTag: "เฉพาะฝ่ายบริหาร｜เข้าสู่ระบบแยก",
       mail: "ฝ่ายบริหาร｜สมุดรับจดหมายลงทะเบียน", mailSub: "บันทึกจดหมายลงทะเบียน เซ็นรับที่ฝ่ายบริหาร สถิติแต่ละแผนก",
-      patrol: "บันทึกการตรวจความปลอดภัยในโรงงาน", patrolSub: "ตรวจความปลอดภัยและ 7S ของ J1／J2／J3 ผู้จัดการลงนาม ติดตามการแก้ไขข้อบกพร่อง", patrolTag: "เข้าสู่ระบบแยก",
+      patrol: "บันทึกการตรวจความปลอดภัยในโรงงาน", patrolSub: "ตรวจความปลอดภัยและ 7S ของ J1／J2／J3 ผู้จัดการลงนาม ติดตามการแก้ไขข้อบกพร่อง", patrolTag: "ตรวจ｜ตอบการแก้ไข",
       needName: "กรุณาใส่ชื่อ", hi: ""
     }
   };
@@ -2299,7 +2299,7 @@ function loadOneDriveImage(imgElementId, fileName) {
     var pd = CONFIG.patrolDepts || [];
     $("tPatrol").classList.toggle("hidden", !(CONFIG.links.patrol && (pd.length === 0 || pd.indexOf(u.dept) >= 0)));
     $("foot").textContent = "© " + CONFIG.company + " " + CONFIG.orgName;
-    $("catAdmin").classList.toggle("hidden", !["tPatrol", "tHealth", "tPaper", "tMail"].some(function (id) { return !$(id).classList.contains("hidden"); }));
+    $("catAdmin").classList.toggle("hidden", !["tHealth", "tPaper", "tMail"].some(function (id) { return !$(id).classList.contains("hidden"); }));
     $("signin").classList.add("hidden"); $("home").classList.remove("hidden");
     setTimeout(function () { if (window.recPrefetch) window.recPrefetch(); }, 300);   /* 背景先讀消防資料 */
   }
