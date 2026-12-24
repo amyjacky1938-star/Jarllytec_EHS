@@ -197,7 +197,6 @@ const CONFIG = {
   #rsAreas input { accent-color: var(--brand); }
   #rsAreas label.on { border-color: var(--brand); background: var(--soft); }
   #rsAreas { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-  td.c-back i.dot { background: #fff !important; border: 1.5px dashed var(--okc); }
   td.c-rest { background: #f1f5f9; color: #64748b; font-size: 12px; font-weight: 700; }
   .legend { font-size: 12px; color: var(--muted); margin-top: 8px; }
   .qrs { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; margin-top: 14px; }
@@ -293,7 +292,7 @@ const CONFIG = {
       <div id="recMsg" class="msg info hidden"></div>
       <div id="mlist" class="mlist"></div>
       <div class="tw"><table class="g" id="grid"></table></div>
-      <div class="legend"><b style="color:var(--okc)">✓</b> 已點檢　<b style="color:var(--bad)">✕</b> 有異常（滑鼠移上可看項目）　<span style="color:#f3b4ac">●</span> 平日未點檢　<b style="color:#64748b">休</b> 排休　<span style="display:inline-block;width:12px;height:12px;border:1.5px dashed var(--brand);border-radius:50%;vertical-align:-2px"></span> 補登　淡灰＝週末。同一天多次送出以最後一次為準。「下載 PDF」會開啟列印畫面，目的地選「另存為 PDF」，一區一頁；主管完成電子簽核後，簽核人與日期會自動印在頁尾。</div>
+      <div class="legend"><b style="color:var(--okc)">✓</b> 已點檢　<b style="color:var(--bad)">✕</b> 有異常（滑鼠移上可看項目）　<span style="color:#f3b4ac">●</span> 平日未點檢　<b style="color:#64748b">休</b> 排休　淡灰＝週末。同一天多次送出以最後一次為準。「下載 PDF」會開啟列印畫面，目的地選「另存為 PDF」，一區一頁；主管完成電子簽核後，簽核人與日期會自動印在頁尾。</div>
       <div id="signBox" class="signbox">
         <div class="sbh"><b>單位主管電子簽核</b><span id="signState"></span></div>
         <div id="signForm" class="bar hidden">
@@ -633,7 +632,7 @@ const CONFIG = {
       days.forEach(function (d) {
         var k = ymd(d), r = lastOf(a.code.toUpperCase(), k), we = d.getDay() === 0 || d.getDay() === 6;
         if (r && r.res === "有異常") { bad++; done++; html += "<td class='c-bad' title='" + esc(r.items + (r.desc ? "｜" + r.desc : "") + "｜" + r.who) + "'><i class='dot'>✕</i></td>"; }
-        else if (r) { done++; html += "<td class='c-ok" + (r.back ? " c-back" : "") + "' title='" + esc(r.who + " " + (r.back ? "（補登：" + r.back + "）" : r.t)) + "'><i class='dot'>✓</i></td>"; }
+        else if (r) { done++; html += "<td class='c-ok' title='" + esc(r.who + " " + (r.back ? (isAdmin() ? "（補登：" + r.back + "）" : "") : r.t)) + "'><i class='dot'>✓</i></td>"; }
         else if (restOf(a.code, k)) { var rs = restOf(a.code, k); html += "<td class='c-rest' title='" + esc("排休（" + rs.who + " 登記）") + "'>休</td>"; }
         else if (!we && k < today && k >= (CONFIG.startDate || "")) { miss++; html += "<td class='c-miss' title='未點檢'><i class='dot'></i></td>"; }
         else html += "<td class='" + (we ? "c-we" : "") + "'></td>";
@@ -918,12 +917,12 @@ const CONFIG = {
       "<button type='button' id='pvBack' style='min-height:42px;border-radius:10px;border:1px solid rgba(255,255,255,.4);background:#fff;color:#111;font:inherit;font-weight:800;padding:0 14px'>← 返回</button>" +
       "<span style='flex:1'></span>" +
       "<button type='button' id='pvPrint' style='min-height:42px;border-radius:10px;border:0;background:#2563eb;color:#fff;font:inherit;font-weight:800;padding:0 14px'>列印／存成 PDF</button></div>" +
-      "<iframe id='pvFrame' title='列印預覽' style='flex:1;border:0;width:100%;background:#fff'></iframe>";
+      "<div id='pvScroll' style='flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#fff'><iframe id='pvFrame' title='列印預覽' style='display:block;border:0;width:100%;height:100%;background:#fff'></iframe></div>";
     document.body.appendChild(wrap); document.body.style.overflow = "hidden"; try { wrap.showModal(); } catch (e) { wrap.setAttribute("open", ""); }
     wrap.addEventListener("cancel", function (e) { e.preventDefault(); document.getElementById("pvBack").click(); });
     var fr = document.getElementById("pvFrame");
     fr.onload = function () {
-      try { var d = fr.contentDocument, w = d.documentElement.scrollWidth || 1; d.documentElement.style.setProperty("--z", Math.min(1, (fr.clientWidth - 8) / w)); } catch (e) {}
+      try { var d = fr.contentDocument, w = d.documentElement.scrollWidth || 1; d.documentElement.style.setProperty("--z", Math.min(1, (fr.clientWidth - 8) / w)); var z = Math.min(1, (fr.clientWidth - 8) / w); setTimeout(function () { try { var hh = Math.ceil(d.documentElement.scrollHeight * (CSS.supports('zoom','1') ? 1 : z)); if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) fr.style.height = Math.max(hh, document.getElementById('pvScroll').clientHeight) + 'px'; } catch (e) {} }, 300); } catch (e) {}
     };
     fr.srcdoc = html;
     document.getElementById("pvBack").onclick = function () { try { wrap.close(); } catch (e) {} wrap.remove(); document.body.style.overflow = $("dlg") && $("dlg").open ? "hidden" : ""; };
