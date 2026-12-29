@@ -272,6 +272,7 @@ const CONFIG = {
   .cxl .m { height: 10px; background: var(--soft); border-radius: 0 4px 4px 0; overflow: hidden; } .cxl .m i { display: block; height: 100%; background: var(--red); opacity: .75; }
   @media (max-width: 600px) { .cxl li { grid-template-columns: minmax(8em, 1.2fr) minmax(40px, 1fr) 2em 3em; gap: 8px; font-size: 14px; } .byt .rb { display: none; } }
   .bys { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 16px; }
+  .bys .full { grid-column: 1 / -1; } .bys .full td:first-child { white-space: normal; }
   .bys h3 { margin: 0 0 6px; font-size: 16px; } .bys p.nt { margin: 0 0 6px; font-size: 13px; color: var(--mute); }
   .byt { width: 100%; border-collapse: collapse; font-size: 14px; } .byt th, .byt td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
   .byt th { color: var(--mute); font-weight: 700; font-size: 13px; } .byt th:first-child, .byt td:first-child { text-align: left; white-space: normal; }
@@ -327,6 +328,7 @@ const CONFIG = {
     <div class="filters"><select id="dPlant" aria-label="篩選廠區"></select><select id="dDept" aria-label="篩選改善部門"></select></div>
     <section class="catx" id="topBox" hidden>
       <div class="cxh"><h2>缺失統計</h2><select id="cxPeriod" aria-label="統計期間"><option value="all">全部期間</option><option value="m">本月</option><option value="q">近 3 個月</option><option value="y">今年</option></select></div>
+      <div class="acts" style="margin:8px 0 0"><button type="button" id="stCopy">複製統計文字</button><button type="button" id="stPdf">統計 PDF</button><span id="stMsg" style="font-size:13px;color:var(--mute);align-self:center"></span></div>
       <p style="color:var(--mute);font-size:14px;margin:6px 0 0" id="cxSub"></p>
       <ol class="cxl" id="top"></ol>
       <div class="bys" id="bys"></div>
@@ -356,7 +358,7 @@ const CONFIG = {
       <label class="f">海外廠區<select id="oPlant"></select></label>
       <button type="button" id="ovDl">下載海外巡查表（空白）</button>
       <label class="filebtn">匯入海外巡查表<input type="file" id="ovF" accept=".xlsx"></label>
-      <p>海外廠不用登入系統：下載中泰越三語的 Excel 巡查表寄給海外廠，填好（可插入照片、主管簽名欄填姓名）寄回後，按「匯入海外巡查表」，系統直接建立一筆已簽核的紀錄，缺失進入改善追蹤。</p>
+      <p>海外廠不用登入系統：下載中泰越三語的 Excel 巡查表寄給海外廠，填好（可插入照片、主管簽名欄填姓名）寄回台北集團管理處後，按「匯入海外巡查表」，系統直接建立一筆已簽核的紀錄，缺失進入改善追蹤。</p>
     </div>
     <div id="ovMsg" class="msg" hidden></div>
     <div id="impBox" class="msg" hidden></div>
@@ -683,11 +685,52 @@ function renderCats() {
   var pn = { all: "全部期間", m: "本月", q: "近 3 個月", y: "今年" }[pe];
   $("cxSub").textContent = (fp || "全部廠區") + (fd ? "・" + fd : "") + "・" + pn + "：" + nrec + " 次巡查，共 " + tot + " 項缺失";
   var order = CATS.map(function (c, k) { return k; }).sort(function (a, b) { return cnt[b] - cnt[a] || a - b; }), mx = Math.max.apply(null, [1].concat(cnt));
+  ST.sub = $("cxSub").textContent; ST.pn = pn; ST.cats = order.map(function (k) { return { k: CATS[k], n: cnt[k], p: tot ? Math.round(cnt[k] / tot * 100) : 0 }; }); ST.tot = tot;
   renderBy(from);
   $("top").innerHTML = tot ? order.map(function (k) { return "<li class='" + (cnt[k] ? "" : "z") + "'><span>" + esc(CATS[k]) + "</span><span class='m'><i style='width:" + (cnt[k] / mx * 100) + "%'></i></span><span class='c'>" + cnt[k] + "</span><span class='p'>" + Math.round(cnt[k] / tot * 100) + "%</span></li>"; }).join("") : "";
 }
 $("cxPeriod").addEventListener("change", renderCats);
 /* 分廠區、分改善部門統計（只算主管已簽核的紀錄）：廠區表跟著上面的部門篩選，部門表跟著廠區篩選 */
+var ST = {};
+function rateOf(o) { return o.n ? Math.round(o.done / o.n * 100) : 0; }
+function sumOf(L) { var S = { k: "合計", n: 0, done: 0, open: 0, late: 0 }; L.forEach(function (o) { S.n += o.n; S.done += o.done; S.open += o.open; S.late += o.late; }); return S; }
+function itemTable(I) {
+  var h = "<div class='full'><h3>各檢查項目（有缺失的項目，依缺失數排序）</h3><p class='nt'>跟著上面的廠區、部門篩選</p>";
+  if (!I.length) return h + "<p class='nt'>這段期間沒有缺失。</p></div>";
+  return h + "<table class='byt'><thead><tr><th>檢查項目</th><th>缺失</th><th>未結案</th><th>逾期</th><th>結案率</th></tr></thead><tbody>" + I.map(function (o) {
+    return "<tr><td><span style='color:var(--mute)'>" + (o.no > 0 ? o.no + ". " : "") + esc(o.cat) + "｜</span>" + esc(o.k) + "</td><td>" + o.n + "</td><td>" + o.open + "</td><td" + (o.late ? " class='lt'" : "") + ">" + o.late + "</td><td>" + rateOf(o) + "%</td></tr>"; }).join("") + "</tbody></table></div>";
+}
+function stText() {
+  var S = sumOf(ST.P || []), L = ["【廠區衛生巡查 缺失統計】" + (ST.fp || "全部廠區") + "・" + (ST.fd || "全部改善部門") + "・" + ST.pn + "（" + today() + "）",
+    "已簽核缺失 " + S.n + " 項，未結案 " + S.open + " 項（逾期 " + S.late + " 項），結案率 " + rateOf(S) + "%", ""];
+  var line = function (o) { return o.k + "：缺失 " + o.n + "、未結案 " + o.open + (o.late ? "、逾期 " + o.late : "") + "、結案率 " + rateOf(o) + "%"; };
+  L.push("■ 各廠區"); (ST.P || []).forEach(function (o) { L.push("・" + line(o)); }); L.push("");
+  L.push("■ 各改善部門"); (ST.D || []).forEach(function (o) { L.push("・" + line(o)); }); L.push("");
+  L.push("■ 缺失分類"); (ST.cats || []).filter(function (c) { return c.n; }).forEach(function (c) { L.push("・" + c.k + " " + c.n + " 項（" + c.p + "%）"); }); L.push("");
+  L.push("■ 缺失最多的項目"); (ST.I || []).slice(0, 10).forEach(function (o, k) { L.push((k + 1) + ". 第 " + o.no + " 項 " + o.k + "：" + o.n + " 項" + (o.open ? "（未結案 " + o.open + "）" : "")); });
+  return L.join("\n");
+}
+$("stCopy").addEventListener("click", async function () { try { await navigator.clipboard.writeText(stText()); $("stMsg").textContent = "已複製，可直接貼到 LINE 或 Email。"; } catch (e) { $("stMsg").textContent = "無法自動複製，請改用統計 PDF。"; } setTimeout(function () { $("stMsg").textContent = ""; }, 4000); });
+$("stPdf").addEventListener("click", function () {
+  var S = sumOf(ST.P || []), tb = function (title, first, L, tot) {
+    if (!L.length) return "<h2>" + title + "</h2><p>這段期間沒有缺失。</p>";
+    return "<h2>" + title + "</h2><table><thead><tr><th>" + first + "</th><th class='n'>缺失</th><th class='n'>未結案</th><th class='n'>逾期</th><th class='n'>結案率</th></tr></thead><tbody>" +
+      L.concat(tot && L.length > 1 ? [sumOf(L)] : []).map(function (o) { return "<tr><td>" + esc(o.no > 0 ? o.no + ". " + o.k : o.k) + "</td><td class='n'>" + o.n + "</td><td class='n'>" + o.open + "</td><td class='n" + (o.late ? " r" : "") + "'>" + o.late + "</td><td class='n'>" + rateOf(o) + "%</td></tr>"; }).join("") + "</tbody></table>";
+  };
+  var cats = (ST.cats || []).map(function (c) { return "<tr><td>" + esc(c.k) + "</td><td class='n'>" + c.n + "</td><td class='n'>" + c.p + "%</td></tr>"; }).join("");
+  var css = "@page{size:A4;margin:0}body{margin:0 14mm;font-family:'標楷體','DFKai-SB','BiauKai',serif;color:#000;font-size:11pt}h1{font-size:17pt;text-align:center;margin:4px 0;font-weight:normal}h2{font-size:13pt;font-weight:normal;margin:14px 0 4px}" +
+    ".hd img{height:9mm}.mt{text-align:center;margin:4px 0 8px}.sm{border:1px solid #000;padding:6px 10px;margin:6px 0}table{border-collapse:collapse;width:100%;font-size:10.5pt}th,td{border:1px solid #000;padding:3px 6px;font-weight:normal;vertical-align:top}th{background:#eee}td.n,th.n{text-align:right;white-space:nowrap;width:16mm}.r{color:#c00}tr{page-break-inside:avoid}" +
+    "table.pg{border:0}table.pg>*>tr>td{border:0;padding:0}table.pg>thead td,table.pg>tfoot td{height:12mm}.fc{text-align:right;font-size:9pt;margin-top:10px}";
+  var w = printWin(); w.document.open();
+  w.document.write("<!DOCTYPE html><html lang='zh-Hant'><head><meta charset='UTF-8'><title>" + esc(CONFIG.formCode + "_廠區衛生巡查缺失統計_" + (ST.fp || "全部廠區") + "_" + today()) + "</title><style>" + css + "</style></head><body><table class='pg'><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td>" +
+    "<div class='hd'><img src='" + document.querySelector(".plate img").src + "'></div><h1>廠區衛生巡查　缺失統計</h1><div class='mt'>" + esc((ST.fp || "全部廠區") + "・" + (ST.fd || "全部改善部門") + "・" + ST.pn + "　（統計日 " + today() + "）") + "</div>" +
+    "<div class='sm'>已簽核缺失 " + S.n + " 項，未結案 " + S.open + " 項（逾期 " + S.late + " 項），結案率 " + rateOf(S) + "%</div>" +
+    tb("一、各廠區", "廠區", ST.P || [], 1) + tb("二、各改善部門", "改善部門", ST.D || [], 1) +
+    "<h2>三、缺失分類</h2><table><thead><tr><th>分類</th><th class='n'>缺失</th><th class='n'>比例</th></tr></thead><tbody>" + cats + "</tbody></table>" +
+    tb("四、各檢查項目（有缺失的項目）", "檢查項目", ST.I || [], 0) +
+    "<div class='fc'>資料來源：兆利 EHS 智慧管理平台（只計主管已簽核之紀錄，含海外廠匯入）</div></td></tr></tbody></table></body></html>");
+  w.document.close();
+});
 function renderBy(from) {
   var fp = $("dPlant").value, fd = $("dDept").value, t = today();
   var agg = function (keyFn, keep) {
@@ -707,7 +750,11 @@ function renderBy(from) {
   P.sort(function (a, b) { var x = ord.indexOf(a.k), y = ord.indexOf(b.k); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
   var D = agg(function (d) { return dOf(d.r, d.x); }, function (d) { return !fp || d.r.plant === fp; });
   D.sort(function (a, b) { return b.open - a.open || b.late - a.late || b.n - a.n || a.k.localeCompare(b.k); });
-  $("bys").innerHTML = table("各廠區", fd ? "只算「" + esc(fd) + "」的缺失" : "全部改善部門", "廠區", P, "p") + table("各改善部門", fp ? "只算「" + esc(fp) + "」" : "全部廠區", "改善部門", D, "d");
+  var I = agg(function (d) { return TI(d.r)[d.i][1]; }, function (d) { return (!fp || d.r.plant === fp) && (!fd || dOf(d.r, d.x) === fd); });
+  I.forEach(function (o) { var k = T.findIndex(function (x) { return x[1] === o.k; }); o.no = k + 1; o.cat = k >= 0 ? T[k][0] : ""; });
+  I.sort(function (a, b) { return b.n - a.n || b.open - a.open || a.no - b.no; });
+  ST.P = P; ST.D = D; ST.I = I; ST.fp = fp; ST.fd = fd;
+  $("bys").innerHTML = table("各廠區", fd ? "只算「" + esc(fd) + "」的缺失" : "全部改善部門", "廠區", P, "p") + table("各改善部門", fp ? "只算「" + esc(fp) + "」" : "全部廠區", "改善部門", D, "d") + itemTable(I);
 }
 $("bys").addEventListener("click", function (e) { var tr = e.target.closest("tr[data-f]"); if (!tr) return; var sel = tr.dataset.f === "p" ? $("dPlant") : $("dDept"), v = tr.dataset.v; sel.value = sel.value === v ? "" : v; renderDefs(); renderCats(); });
 
@@ -936,7 +983,7 @@ $("doDef").addEventListener("click", async function () {
   var ov = D.some(function (d) { return isOv(d.r.plant); });
   var b = this; b.disabled = true; b.textContent = "產生中…"; xm("");
   try {
-    await loadExcelJS(); var wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("缺失改善單", { views: [{ state: "frozen", ySplit: 3 }], pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
+    await loadExcelJS(); var wb = new window.ExcelJS.Workbook(), ws = wb.addWorksheet("缺失改善單", { views: ov ? [] : [{ state: "frozen", ySplit: 3 }], pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
     ws.columns = [14, 11, 9, 6, 14, 40, 30, 17, 10, 12, 13, 13, 34, 18, 13, ov ? 22 : 12].map(function (w) { return { width: w }; });
     ws.mergeCells("A1:P1"); ws.mergeCells("A2:P2");
     ws.getCell("A1").value = "缺失改善單　" + m + (fp ? "　" + fp : "") + (fd ? "　" + fd : "") + "　（共 " + D.length + " 項）"; ws.getCell("A1").font = { bold: true, size: 14 };
@@ -1030,7 +1077,7 @@ $("ovDl").addEventListener("click", async function () {
   var pl = $("oPlant").value, b = this; b.disabled = true; b.textContent = "產生中…"; ob("");
   try {
     await loadExcelJS(); var wb = new window.ExcelJS.Workbook();
-    var ws = wb.addWorksheet("巡查表", { views: [{ state: "frozen", ySplit: OVHR }], pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9, printTitlesRow: OVHR + ":" + OVHR } });
+    var ws = wb.addWorksheet("巡查表", { pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9, printTitlesRow: OVHR + ":" + OVHR } });
     ws.columns = [7, 18, 60, 17, 32, 20, 22].map(function (w) { return { width: w }; });
     var thin = { style: "thin", color: { argb: "FF999999" } }, bd = { top: thin, left: thin, bottom: thin, right: thin }, YEL = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF2CC" } }, GRY = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE7E6E6" } };
     var box = function (a, v, inp, opt) { var c = ws.getCell(a); c.value = v; c.border = bd; c.alignment = { vertical: "middle", wrapText: true, horizontal: (opt && opt.h) || "left" }; c.font = { size: (opt && opt.sz) || 10, bold: !!(opt && opt.b) }; if (inp) { c.fill = YEL; c.protection = { locked: false }; } else if (opt && opt.g) c.fill = GRY; return c; };
@@ -1038,9 +1085,9 @@ $("ovDl").addEventListener("click", async function () {
     box("A1", CONFIG.company + "　" + CONFIG.formName + "\nแบบบันทึกการตรวจสุขอนามัยในโรงงาน\nBiểu mẫu kiểm tra vệ sinh nhà xưởng", false, { sz: 14, b: true, h: "center" });
     box("F1", CONFIG.formCode + "\n（海外 / ต่างประเทศ / Nước ngoài）", false, { h: "center" }); ws.getRow(1).height = 58;
     ws.mergeCells("A2:G2");
-    box("A2", "填寫方式：黃色格子要填。每一項都要選「結果」；異常要寫說明，可在「異常照片」格插入照片（插入 → 圖片 → 放在儲存格上方，拖進該列格子裡）。主管確認後在「主管簽核」填姓名。填好存檔寄回台灣勞安室。" +
-      "\nวิธีกรอก: กรอกช่องสีเหลือง เลือก \"ผลการตรวจ\" ทุกข้อ หากผิดปกติให้เขียนรายละเอียด และแทรกรูปในช่อง \"รูปความผิดปกติ\" ได้ (แทรก → รูปภาพ → วางเหนือเซลล์ แล้วลากไปไว้ในช่องของแถวนั้น) ผู้จัดการตรวจแล้วกรอกชื่อในช่อง \"ผู้จัดการอนุมัติ\" กรอกเสร็จแล้วบันทึกและส่งกลับไปยังฝ่ายความปลอดภัยที่ไต้หวัน" +
-      "\nCách điền: Điền vào các ô màu vàng. Mỗi mục đều phải chọn \"Kết quả\"; nếu bất thường phải ghi mô tả, có thể chèn ảnh vào ô \"Ảnh bất thường\" (Chèn → Ảnh → Đặt trên ô, kéo vào ô của dòng đó). Quản lý xác nhận xong ghi họ tên vào ô \"Quản lý phê duyệt\". Điền xong lưu file và gửi lại phòng An toàn lao động Đài Loan.");
+    box("A2", "填寫方式：黃色格子要填。每一項都要選「結果」；異常要寫說明，可在「異常照片」格插入照片（插入 → 圖片 → 放在儲存格上方，拖進該列格子裡）。主管確認後在「主管簽核」填姓名。填好存檔寄回台北集團管理處。" +
+      "\nวิธีกรอก: กรอกช่องสีเหลือง เลือก \"ผลการตรวจ\" ทุกข้อ หากผิดปกติให้เขียนรายละเอียด และแทรกรูปในช่อง \"รูปความผิดปกติ\" ได้ (แทรก → รูปภาพ → วางเหนือเซลล์ แล้วลากไปไว้ในช่องของแถวนั้น) ผู้จัดการตรวจแล้วกรอกชื่อในช่อง \"ผู้จัดการอนุมัติ\" กรอกเสร็จแล้วบันทึกและส่งกลับไปยังสำนักงานบริหารกลุ่ม (ไทเป)" +
+      "\nCách điền: Điền vào các ô màu vàng. Mỗi mục đều phải chọn \"Kết quả\"; nếu bất thường phải ghi mô tả, có thể chèn ảnh vào ô \"Ảnh bất thường\" (Chèn → Ảnh → Đặt trên ô, kéo vào ô của dòng đó). Quản lý xác nhận xong ghi họ tên vào ô \"Quản lý phê duyệt\". Điền xong lưu file và gửi lại Văn phòng Quản lý Tập đoàn (Đài Bắc).");
     ws.getRow(2).height = 104;
     var meta = [[3, "plant", "date", "dl"], [4, "dept", "insp", null], [5, "boss", "sdate", null]];
     meta.forEach(function (m) {
